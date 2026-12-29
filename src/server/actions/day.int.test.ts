@@ -47,9 +47,9 @@ describe("a day", () => {
   it("keeps what is eaten and what is left of a food", async () => {
     const planned = { quantity: 1.25, expression: null, eatenAt: null };
     const portions = setEaten([planned], 0.62, "2026-12-29T05:00:00.000Z");
-    await saveFoodDay({ day, foodId: chicken, portions });
+    await saveFoodDay({ day, foodId: chicken, portions }, user.id);
     // A repeated request, such as after a lost answer.
-    await saveFoodDay({ day, foodId: chicken, portions });
+    await saveFoodDay({ day, foodId: chicken, portions }, user.id);
     expect(sumPortions(await read(chicken))).toEqual({ total: 1.25, eaten: 0.62, left: 0.63 });
   });
 
@@ -64,13 +64,13 @@ describe("a day", () => {
   });
 
   it("removes a food that has no portions left", async () => {
-    await saveFoodDay({ day, foodId: rice, portions: [] });
+    await saveFoodDay({ day, foodId: rice, portions: [] }, user.id);
     expect(await read(rice)).toEqual([]);
   });
 
   it("rejects a wrong quantity", async () => {
     const portions = [{ quantity: -1, expression: null, eatenAt: null }];
-    expect(await saveFoodDay({ day, foodId: chicken, portions })).toEqual({
+    expect(await saveFoodDay({ day, foodId: chicken, portions }, user.id)).toEqual({
       ok: false,
       error: { code: "invalid_input" },
     });

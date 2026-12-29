@@ -23,6 +23,7 @@ Local sign-in: `test@example.test` / `local-test-password`.
 ## Documentation
 
 - [Product plan](docs/plan.md)
+- [Put it on the internet and on the iPhone](docs/hosting.md)
 - [Conventions](docs/conventions.md)
 - [Decisions](docs/adr/)
 - [Rules for AI agents](AGENTS.md)

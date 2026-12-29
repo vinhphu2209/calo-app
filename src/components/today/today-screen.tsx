@@ -1,12 +1,14 @@
 "use client";
 
-import { Copy, Plus } from "lucide-react";
+import { CloudOff, Copy, Plus } from "lucide-react";
 import { type ReactElement, useOptimistic, useState, useTransition } from "react";
 import { toast } from "sonner";
 
 import { errorMessage } from "@/components/shared/error-message";
 import { Button } from "@/components/ui/button";
-import { useRefreshOnNewDay } from "@/hooks/use-refresh-on-new-day";
+import { useCurrentDay } from "@/hooks/use-current-day";
+import { usePendingDays } from "@/hooks/use-pending-days";
+import { useSendPending } from "@/hooks/use-send-pending";
 import {
   addPortion,
   type DayKey,
@@ -22,6 +24,7 @@ import {
   toLines,
   toPlannedItems,
 } from "@/lib/domain";
+import { saveChange, withPending } from "@/lib/offline/pending-days";
 import { addPlanned, saveFoodDay, saveTemplate } from "@/server/actions/day";
 
 import { AddFoodDrawer, type NewPortion } from "./add-food-drawer";
@@ -32,17 +35,42 @@ import { FillOptions, type FillSource } from "./fill-options";
 import { FoodLine } from "./food-line";
 import { SummaryCard } from "./summary-card";
 
-export type TodayScreenProps = {
+type SharedProps = {
+  userId: string;
   day: DayKey;
   today: DayKey;
   foods: Food[];
-  portions: FoodPortions;
   usage: Record<string, FoodUsage>;
   targets: Targets | null;
   sources: FillSource[];
 };
+export type TodayScreenProps = SharedProps & {
+  /** Portions of the day; for today also those of the next days, for offline use. */
+  days: Readonly<Record<string, FoodPortions>>;
+};
 
-export function TodayScreen({
+/** Picks the day to show: the page kept for offline use can be from an earlier day (ADR-0005). */
+export function TodayScreen({ days, ...props }: TodayScreenProps): ReactElement {
+  const today = useCurrentDay(props.today);
+  const isOld = props.day === props.today && today !== props.today;
+  const day = isOld ? today : props.day;
+  const portions = days[day];
+  if (!portions) {
+    return (
+      <p data-today className="px-6 py-20 text-center text-muted-foreground">
+        Dữ liệu trên máy đã quá cũ. Bạn mở lại app khi có mạng nhé.
+      </p>
+    );
+  }
+  // "The day before" and "last week" were looked up for the earlier day.
+  const sources = isOld ? props.sources.filter(({ kind }) => kind === "template") : props.sources;
+  return (
+    <DayScreen key={day} {...props} day={day} today={today} portions={portions} sources={sources} />
+  );
+}
+
+function DayScreen({
+  userId,
   day,
   today,
   foods,
@@ -50,14 +78,16 @@ export function TodayScreen({
   usage,
   targets,
   sources,
-}: TodayScreenProps): ReactElement {
-  useRefreshOnNewDay(today);
+}: SharedProps & { portions: FoodPortions }): ReactElement {
   const [isPending, startTransition] = useTransition();
   // Every tap shows at once; the server's answer replaces it, or takes it back after an error.
-  const [portions, showPortions] = useOptimistic(
-    savedPortions,
-    (current, change: FoodPortions) => ({ ...current, ...change }),
-  );
+  const [shown, showPortions] = useOptimistic(savedPortions, (current, change: FoodPortions) => ({
+    ...current,
+    ...change,
+  }));
+  const pending = usePendingDays(userId);
+  const portions = withPending(shown, pending, day);
+  useSendPending(userId, () => showPortions(withPending({}, pending, day)));
   const [openFoodId, setOpenFoodId] = useState<string | null>(null);
   const [openDrawer, setOpenDrawer] = useState<"add" | "actions" | null>(null);
 
@@ -79,8 +109,8 @@ export function TodayScreen({
   function save(foodId: string, next: Portion[]): void {
     run(async () => {
       showPortions({ [foodId]: next });
-      const result = await saveFoodDay({ day, foodId, portions: next });
-      if (!result.ok) toast.error(errorMessage(result.error.code));
+      const result = await saveChange(userId, { day, foodId, portions: next }, saveFoodDay);
+      if (result !== "sent" && result !== "waiting") toast.error(errorMessage(result));
     });
   }
 
@@ -116,8 +146,17 @@ export function TodayScreen({
   }
 
   return (
-    <div className="flex flex-1 flex-col gap-4 px-4 pt-2 pb-24">
+    <div data-today className="flex flex-1 flex-col gap-4 px-4 pt-2 pb-24">
       <DayHeader day={day} today={today} />
+      {pending.length > 0 && !isPending ? (
+        <p
+          role="status"
+          className="flex items-center justify-center gap-2 rounded-xl bg-muted px-3 py-2 text-sm"
+        >
+          <CloudOff aria-hidden className="size-4" />
+          {pending.length} thay đổi giữ trên máy, chờ có mạng để gửi
+        </p>
+      ) : null}
       <SummaryCard totals={totals} targets={targets} />
 
       {lines.length === 0 ? (
