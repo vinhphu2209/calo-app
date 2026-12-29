@@ -1,4 +1,11 @@
-import { ChevronRight, CopyCheck, LogOut, type LucideIcon, Target } from "lucide-react";
+import {
+  ArchiveRestore,
+  ChevronRight,
+  CopyCheck,
+  LogOut,
+  type LucideIcon,
+  Target,
+} from "lucide-react";
 import Link from "next/link";
 import type { ReactElement } from "react";
 
@@ -16,6 +23,12 @@ const LINKS: { href: string; label: string; hint: string; icon: LucideIcon }[] =
     label: "Mẫu ngày",
     hint: "Các ngày đã lưu để điền nhanh",
     icon: CopyCheck,
+  },
+  {
+    href: "/more/backup",
+    label: "Sao lưu",
+    hint: "Xuất hoặc nhập toàn bộ dữ liệu",
+    icon: ArchiveRestore,
   },
 ];
 
