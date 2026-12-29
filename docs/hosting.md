@@ -10,7 +10,7 @@ The app runs on Vercel and uses the Supabase project of expense-app, in its own 
    scripts/hosted-setup.sh | pbcopy
    ```
 
-   Supabase → the project → SQL Editor → paste. Replace `REPLACE-WITH-A-LONG-RANDOM-PASSWORD` with a long password of letters and digits, keep it in the password manager, and run. It is one transaction: after an error nothing has changed.
+   Supabase → the project → SQL Editor → paste and run. There is nothing to fill in. It is one transaction: after an error nothing has changed.
 2. **API.** Supabase → Project Settings → Data API → Exposed schemas: add `calo`, and keep what is there.
 3. **App.** Vercel → Add New → Project → import `calo-app`. Production branch `main`. Environment variables, for Production:
 
@@ -26,7 +26,13 @@ The app runs on Vercel and uses the Supabase project of expense-app, in its own 
 
 Merging `develop` into `main` deploys the app. When the release has a new file in `supabase/migrations/`, run GitHub → Actions → `migrate` on `main`; old and new app versions must both work with the new schema.
 
-This needs the environment `production` (branch `main` only) with the secret `CALO_DB_URL`: Supabase → Connect → Session pooler, with the user `calo_owner.<project ref>` and its password.
+The first time, let the role sign in. In the SQL Editor, with a long password of letters and digits from the password manager:
+
+```sql
+alter role calo_owner with login password '<new password>';
+```
+
+The workflow needs the environment `production` (branch `main` only) with the secret `CALO_DB_URL`: Supabase → Connect → Session pooler, with the user `calo_owner.<project ref>` and its password.
 
 ## Rules
 
