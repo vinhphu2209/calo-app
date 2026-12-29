@@ -2,12 +2,12 @@ import type { Metadata } from "next";
 import type { ReactElement } from "react";
 
 import { ServiceWorker } from "@/components/pwa/service-worker";
-import type { FillSource } from "@/components/today/fill-options";
 import { TodayScreen } from "@/components/today/today-screen";
 import {
   addDays,
   countUsage,
   dayKeyOf,
+  type FillSource,
   portionsOfDay,
   targetsOn,
   toLines,
@@ -30,7 +30,9 @@ const DAYS_AHEAD = 7;
 export default async function TodayPage({ searchParams }: PageProps<"/">): Promise<ReactElement> {
   const { supabase, userId } = await requireSession();
   const day = await dayParam(searchParams);
-  const today = dayKeyOf(new Date());
+  // Before the data is read, so that it is never newer than the data.
+  const now = new Date();
+  const today = dayKeyOf(now);
   const daysAhead = day === today ? DAYS_AHEAD : 0;
   const [foods, portions, templates, body] = await Promise.all([
     getFoods(supabase),
@@ -68,6 +70,7 @@ export default async function TodayPage({ searchParams }: PageProps<"/">): Promi
       <ServiceWorker userId={userId} />
       <TodayScreen
         userId={userId}
+        renderedAt={now.getTime()}
         day={day}
         today={today}
         foods={foods}

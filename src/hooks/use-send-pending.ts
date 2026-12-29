@@ -16,13 +16,18 @@ const RETRY_MS = 30_000;
  * Sends waiting changes when the app opens, comes to the front or gets a connection. `keepShown`
  * runs first, so that the screen does not jump back until the new data has arrived.
  */
-export function useSendPending(userId: string, keepShown: () => void): void {
+export function useSendPending(
+  userId: string,
+  keepShown: () => void,
+  onAnswer: (isSignedOut: boolean) => void,
+): void {
   const isWaiting = usePendingDays(userId).length > 0;
   const send = useEffectEvent(() => {
     if (document.visibilityState !== "visible" || !navigator.onLine) return;
     startTransition(async () => {
       keepShown();
-      const { sent, refused } = await sendPending(userId, saveFoodDay);
+      const { sent, refused, isSignedOut } = await sendPending(userId, saveFoodDay);
+      onAnswer(isSignedOut);
       if (sent > 0) toast.success(`Đã gửi ${sent} thay đổi đang chờ`);
       if (refused) toast.error(errorMessage(refused));
     });

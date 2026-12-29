@@ -2,7 +2,8 @@ import { z } from "zod";
 
 import { DayKeySchema } from "../time";
 
-export const QuantitySchema = z.number().positive().max(10_000);
+export const MAX_QUANTITY = 10_000;
+export const QuantitySchema = z.number().positive().max(MAX_QUANTITY);
 
 export const PortionSchema = z.object({
   quantity: QuantitySchema,
@@ -33,6 +34,14 @@ export const SaveTemplateSchema = z.object({
 export type SaveTemplateInput = z.input<typeof SaveTemplateSchema>;
 
 export type Template = { id: string; name: string; items: PlannedItem[] };
+
+/** Something to fill in a day from: an earlier day or a template. */
+export type FillSource = {
+  key: string;
+  kind: "yesterday" | "last-week" | "template";
+  label: string;
+  items: PlannedItem[];
+};
 
 /** A portion with the day and the food it belongs to. */
 export const DayPortionSchema = PortionSchema.extend({ day: DayKeySchema, foodId: z.uuid() });

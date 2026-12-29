@@ -1,4 +1,4 @@
-import { evaluateExpression, formatQuantity, isCalculation } from "@/lib/domain";
+import { evaluateExpression, formatQuantity, isCalculation, MAX_QUANTITY } from "@/lib/domain";
 
 /** What a quantity field holds. A fresh value is replaced by the first digit, like a selected cell. */
 export type QuantityInput = { text: string; isFresh: boolean };
@@ -34,6 +34,11 @@ export function pressBackspace({ text, isFresh }: QuantityInput): QuantityInput 
 export function readQuantity({ text }: QuantityInput): number | null {
   if (text === "") return 0;
   return evaluateExpression(text.replace(/[-+×÷,]+$/, ""));
+}
+
+/** False for more than the database takes, which is a slip of the finger. */
+export function isPossible(quantity: number | null): quantity is number {
+  return quantity !== null && quantity >= 0 && quantity <= MAX_QUANTITY;
 }
 
 /** The calculation to keep, or null for a plain number. */

@@ -29,6 +29,7 @@ import { CalculatorKeypad } from "./calculator-keypad";
 import { FoodFacts } from "./food-facts";
 import { QuantityDisplay } from "./quantity-display";
 import {
+  isPossible,
   pressBackspace,
   pressKey,
   quantityInput,
@@ -189,7 +190,7 @@ type AddQuantityProps = {
 function AddQuantity({ food, suggested, existing, onBack, onAdd }: AddQuantityProps): ReactElement {
   const [input, setInput] = useState(() => quantityInput(suggested));
   const quantity = readQuantity(input);
-  const isValid = quantity !== null && quantity > 0;
+  const isValid = isPossible(quantity) && quantity > 0;
 
   function add(isEaten: boolean): void {
     if (!isValid) return;

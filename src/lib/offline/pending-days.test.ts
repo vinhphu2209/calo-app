@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ActionResult, DayKey, ErrorCode, SaveFoodDayInput } from "@/lib/domain";
 
+import { stubLocalStorage } from "../../../tests/support/local-storage";
 import { listPending, NONE, saveChange, sendPending, withPending } from "./pending-days";
 
 const USER = "11111111-1111-4111-8111-111111111111";
@@ -19,25 +20,7 @@ const ok: ActionResult = { ok: true, data: null };
 const error = (code: ErrorCode): ActionResult => ({ ok: false, error: { code } });
 const offline = () => Promise.reject(new TypeError("Load failed"));
 
-beforeEach(() => {
-  const store = new Map<string, string>();
-  // Like the real one, the keys are properties of the object.
-  const storage = new Proxy({} as Storage, {
-    get: (_, name) =>
-      ({
-        getItem: (key: string) => store.get(key) ?? null,
-        setItem: (key: string, value: string) => void store.set(key, value),
-        removeItem: (key: string) => void store.delete(key),
-      })[name as "getItem"],
-    ownKeys: () => [...store.keys()],
-    getOwnPropertyDescriptor: (_, key) => ({
-      value: store.get(key as string),
-      enumerable: true,
-      configurable: true,
-    }),
-  });
-  vi.stubGlobal("localStorage", storage);
-});
+beforeEach(stubLocalStorage);
 
 describe("saveChange", () => {
   it("forgets a change once it is sent or refused", async () => {
@@ -50,10 +33,17 @@ describe("saveChange", () => {
 
   it("keeps only the last state of a food while nobody answers", async () => {
     await saveChange(USER, change(CHICKEN, 1), offline);
-    await saveChange(USER, change(CHICKEN, 2), async () => error("unauthenticated"));
+    await saveChange(USER, change(CHICKEN, 2), async () => error("unexpected"));
     await saveChange(USER, change(RICE, 5), offline);
     expect(listPending(USER)).toEqual([change(CHICKEN, 2), change(RICE, 5)]);
     expect(listPending(OTHER_USER)).toBe(NONE);
+  });
+
+  it("does not keep what the server would refuse", async () => {
+    const send = vi.fn(async () => ok);
+    expect(await saveChange(USER, change(CHICKEN, 20_000), send)).toBe("invalid_input");
+    expect(send).not.toHaveBeenCalled();
+    expect(Object.keys(localStorage)).toEqual([]);
   });
 
   it("does not let an older state arrive after a newer one", async () => {
@@ -87,10 +77,37 @@ describe("sendPending", () => {
     await saveChange(USER, change(CHICKEN, 1), offline);
     await saveChange(USER, change(RICE, 5), offline);
     const failing = vi.fn(offline);
-    expect(await sendPending(USER, failing)).toEqual({ sent: 0, refused: null });
+    expect(await sendPending(USER, failing)).toEqual({
+      sent: 0,
+      refused: null,
+      isSignedOut: false,
+    });
     expect(failing).toHaveBeenCalledTimes(1);
-    expect(await sendPending(USER, async () => ok)).toEqual({ sent: 2, refused: null });
+    expect(await sendPending(USER, async () => ok)).toEqual({
+      sent: 2,
+      refused: null,
+      isSignedOut: false,
+    });
     expect(listPending(USER)).toBe(NONE);
+  });
+
+  it("does not send a change again that is on its way", async () => {
+    let answer: (result: ActionResult) => void = () => undefined;
+    const send = vi.fn(() => new Promise<ActionResult>((resolve) => (answer = resolve)));
+    const first = saveChange(USER, change(CHICKEN, 1), send);
+    await vi.waitFor(() => expect(send).toHaveBeenCalled());
+    const again = sendPending(USER, send);
+    answer(ok);
+    expect(await first).toBe("sent");
+    expect(await again).toEqual({ sent: 0, refused: null, isSignedOut: false });
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it("tells that nobody is signed in, and keeps the change", async () => {
+    const signedOut = async () => error("unauthenticated");
+    expect(await saveChange(USER, change(CHICKEN, 1), signedOut)).toBe("unauthenticated");
+    expect(await sendPending(USER, signedOut)).toMatchObject({ sent: 0, isSignedOut: true });
+    expect(listPending(USER)).toEqual([change(CHICKEN, 1)]);
   });
 });
 

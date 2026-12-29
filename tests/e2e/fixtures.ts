@@ -1,4 +1,4 @@
-import { type Page, test as base } from "@playwright/test";
+import { expect, type Page, test as base } from "@playwright/test";
 
 import {
   createTestUser,
@@ -36,7 +36,7 @@ export const test = base.extend<{ user: TestUser; signedInPage: Page }>({
   },
 });
 
-export { expect } from "@playwright/test";
+export { expect };
 
 const KEY_NAMES: Record<string, string> = {
   "-": "Trừ",
@@ -72,4 +72,16 @@ export async function addFood(
 export async function closeDrawer(page: Page): Promise<void> {
   await page.keyboard.press("Escape");
   await page.getByRole("dialog").waitFor({ state: "detached" });
+}
+
+/** The service worker has kept the Today page with its files. */
+export async function waitForKeptPage(page: Page): Promise<void> {
+  await expect
+    .poll(() =>
+      page.evaluate(async () => {
+        const kept = await caches.match("/", { cacheName: "home-v1" });
+        return kept !== undefined && navigator.serviceWorker.controller !== null;
+      }),
+    )
+    .toBe(true);
 }

@@ -1,18 +1,4 @@
-import type { Page } from "@playwright/test";
-
-import { addFood, closeDrawer, expect, test } from "./fixtures";
-
-/** The service worker has kept the Today page with its files. */
-async function waitForKeptPage(page: Page): Promise<void> {
-  await expect
-    .poll(() =>
-      page.evaluate(async () => {
-        const kept = await caches.match("/", { cacheName: "home-v1" });
-        return kept !== undefined && navigator.serviceWorker.controller !== null;
-      }),
-    )
-    .toBe(true);
-}
+import { addFood, closeDrawer, expect, test, waitForKeptPage } from "./fixtures";
 
 test("food logged without a connection is kept, and sent later", async ({
   signedInPage: page,

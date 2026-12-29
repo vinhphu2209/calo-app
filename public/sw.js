@@ -69,17 +69,17 @@ async function keepHomeOf(userId) {
 }
 
 async function openPage(event, url) {
-  const isHome = url.pathname === HOME;
+  // A page of another day is not kept, so the page of today must not answer for it.
+  const isHome = url.pathname === HOME && url.search === "";
   const before = signOuts;
   const network = fetch(event.request);
-  if (isHome) {
+  if (url.pathname === HOME) {
     event.waitUntil(
       network
         .then(async (response) => {
           // Signed out: the proxy sends the visitor to the login page.
           if (response.type === "opaqueredirect") await forgetHome();
-          // Not a page of another day: that would come back at every offline start.
-          else if (url.search === "") await keepHome(response.clone(), before);
+          else if (isHome) await keepHome(response.clone(), before);
         })
         .catch(() => undefined),
     );
@@ -119,7 +119,9 @@ async function storeHome(response, before) {
 
   if (signOuts !== before) return;
   const home = await caches.open(HOME_CACHE);
-  await home.put(HOME, new Response(html, { headers: headersOf(response) }));
+  // The mark tells the page that it may be old (use-newest-today.ts).
+  const marked = html.replace("<html", "<html data-kept");
+  await home.put(HOME, new Response(marked, { headers: headersOf(response) }));
 
   const needed = new Set([...paths, ...inStyles]);
   for (const request of await files.keys()) {
