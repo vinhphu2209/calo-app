@@ -4,6 +4,10 @@ Format: [Keep a Changelog](https://keepachangelog.com). Versions: [SemVer](https
 
 ## [Unreleased]
 
+### Security
+
+- The setup of the hosted database no longer has a sample password; the role `calo_owner` cannot sign in until a later migration needs it.
+
 ## [0.1.0] - 2026-12-29
 
 ### Added
