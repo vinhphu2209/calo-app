@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { type ReactElement, useState } from "react";
 
-import { useRefreshOnNewDay } from "@/hooks/use-refresh-on-new-day";
+import { useCurrentDay } from "@/hooks/use-current-day";
 import type { DayKey, WeekSummary } from "@/lib/domain";
 import { cn } from "@/lib/utils";
 
@@ -25,8 +25,8 @@ const VIEWS: readonly { key: WeekView; label: string }[] = [
   { key: "foods", label: "Món ăn" },
 ];
 
-export function WeekScreen({ summary, monday, sunday, today }: WeekScreenProps): ReactElement {
-  useRefreshOnNewDay(today);
+export function WeekScreen({ summary, monday, sunday, ...props }: WeekScreenProps): ReactElement {
+  const today = useCurrentDay(props.today);
   const [view, setView] = useState<WeekView>("nutrients");
   const hasTargets = summary.days.some((entry) => entry.targets !== null);
 
