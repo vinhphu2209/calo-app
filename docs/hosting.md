@@ -37,5 +37,5 @@ The workflow needs the environment `production` (branch `main` only) with the se
 ## Rules
 
 - Never run `supabase db push` against a hosted project from this repository: its history table belongs to expense-app.
-- The nightly backup of expense-app dumps only the schema `public`, so it does **not** include `calo`. Until its `scripts/backup-database.sh` also dumps `calo`, export a backup in the app from time to time.
+- The nightly backup of expense-app includes `calo`. How to restore it: `docs/operations/restore-backup.md` in that repository.
 - Migrations run as `calo_owner`. It cannot read users or anything of expense-app.

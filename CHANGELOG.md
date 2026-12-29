@@ -4,6 +4,12 @@ Format: [Keep a Changelog](https://keepachangelog.com). Versions: [SemVer](https
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-29
+
+### Changed
+
+- Built with TypeScript 6, newer icons and the types of Node 22. Nothing looks or works differently.
+
 ### Security
 
 - The setup of the hosted database no longer has a sample password; the role `calo_owner` cannot sign in until a later migration needs it.
