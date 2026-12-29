@@ -84,7 +84,8 @@ export function AddFoodDrawer({
           <AddQuantity
             key={selected.id}
             food={selected}
-            suggested={usage[selected.id]?.lastQuantity ?? 1}
+            // Nothing for a food that the day has: one tap would double it.
+            suggested={quantities[selected.id] ? 0 : (usage[selected.id]?.lastQuantity ?? 1)}
             existing={quantities[selected.id] ?? 0}
             onBack={() => setSelected(null)}
             onAdd={(portion) => {
