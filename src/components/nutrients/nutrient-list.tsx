@@ -1,6 +1,7 @@
 import type { ReactElement } from "react";
 
 import { Meter } from "@/components/shared/meter";
+import { totalText } from "@/components/shared/total-text";
 import {
   ANIMAL_PROTEIN_RANGE,
   type DayTotals,
@@ -64,6 +65,8 @@ export function NutrientList({ totals, targets }: NutrientListProps): ReactEleme
                 unit="%"
                 total={totals.animalProteinPct}
                 missing={[]}
+                // A share of a partly known amount can be off in both directions.
+                isEstimate={totals.nutrients.protein.missing.length > 0}
                 range={targets ? ANIMAL_PROTEIN_RANGE : undefined}
               />
             ) : null}
@@ -80,6 +83,7 @@ type NutrientRowProps = {
   total: number;
   eaten?: number;
   missing: readonly string[];
+  isEstimate?: boolean;
   range: Range | undefined;
 };
 
@@ -89,9 +93,11 @@ function NutrientRow({
   total,
   eaten,
   missing,
+  isEstimate = false,
   range,
 }: NutrientRowProps): ReactElement {
-  const status = statusOf(total, range);
+  const isPartial = missing.length > 0;
+  const status = isEstimate ? null : statusOf(total, range, isPartial);
   return (
     <li className="py-2.5">
       <div className="flex items-baseline gap-2">
@@ -103,8 +109,8 @@ function NutrientRow({
         ) : null}
         <span className="ml-auto tabular-nums">
           <span className="font-medium">
-            {missing.length > 0 && total > 0 ? "≥ " : ""}
-            {formatAmount(total)}
+            {isEstimate ? "≈ " : ""}
+            {totalText(total, isPartial, formatAmount)}
           </span>
           <span className="text-muted-foreground">
             {range ? ` / ${rangeText(range)}` : ""} {unit}

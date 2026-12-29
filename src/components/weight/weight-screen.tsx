@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { errorMessage } from "@/components/shared/error-message";
 import { NumberField } from "@/components/shared/number-field";
 import { readNumberField } from "@/components/shared/number-text";
+import { totalText } from "@/components/shared/total-text";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -33,7 +34,7 @@ export type WeightScreenProps = {
   weights: readonly Weight[];
   targets: Targets | null;
   /** Mean calories of the last seven days that have food. */
-  recent: { kcal: number | null; days: number };
+  recent: { kcal: number | null; days: number; isPartial: boolean };
 };
 
 const SHOWN = 30;
@@ -109,7 +110,10 @@ export function WeightScreen({
             <>
               {" "}
               {recent.days} ngày gần đây bạn ăn trung bình{" "}
-              <strong className="tabular-nums">{formatNumber(recent.kcal)} kcal</strong>.
+              <strong className="tabular-nums">
+                {totalText(recent.kcal, recent.isPartial, formatNumber)} kcal
+              </strong>
+              .
             </>
           ) : null}
         </p>

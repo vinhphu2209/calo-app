@@ -14,7 +14,7 @@ export function FoodsTable({ summary, today }: FoodsTableProps): ReactElement {
   const columnCount = days.length + 2;
 
   return (
-    <div className="w-full overflow-x-auto rounded-2xl border bg-card">
+    <div className="relative w-full overflow-x-auto rounded-2xl border bg-card">
       <table className="w-max min-w-full border-separate border-spacing-0">
         <WeekTableHead
           firstLabel="Món ăn"

@@ -6,6 +6,7 @@ import { type ReactElement, useState } from "react";
 
 import { NutrientList } from "@/components/nutrients/nutrient-list";
 import { Meter } from "@/components/shared/meter";
+import { totalText } from "@/components/shared/total-text";
 import {
   Drawer,
   DrawerContent,
@@ -22,6 +23,8 @@ const MACROS = ["protein", "carbs", "fat"] as const;
 export function SummaryCard({ totals, targets }: SummaryCardProps): ReactElement {
   const [isOpen, setIsOpen] = useState(false);
   const kcal = totals.nutrients.kcal;
+  const isKcalPartial = kcal.missing.length > 0;
+  const isCostPartial = totals.cost.missing.length > 0;
   const left = targets ? targets.kcal - kcal.total : null;
   const isPartlyEaten = Math.round(kcal.eaten) !== Math.round(kcal.total);
   return (
@@ -29,7 +32,7 @@ export function SummaryCard({ totals, targets }: SummaryCardProps): ReactElement
       <div className="flex items-end justify-between gap-3">
         <p className="tabular-nums">
           <span className="text-4xl leading-none font-semibold" data-testid="kcal-total">
-            {formatNumber(kcal.total)}
+            {totalText(kcal.total, isKcalPartial, formatNumber)}
           </span>
           <span className="text-muted-foreground">
             {targets ? ` / ${formatNumber(targets.kcal)}` : ""} kcal
@@ -37,7 +40,8 @@ export function SummaryCard({ totals, targets }: SummaryCardProps): ReactElement
         </p>
         {left !== null ? (
           <p className="text-right text-sm font-medium tabular-nums">
-            {left >= 0 ? "Còn" : "Vượt"} {formatNumber(Math.abs(left))}
+            {left >= 0 ? "Còn" : "Vượt"} {isKcalPartial ? (left >= 0 ? "≤ " : "≥ ") : ""}
+            {formatNumber(Math.abs(left))}
           </p>
         ) : null}
       </div>
@@ -48,13 +52,18 @@ export function SummaryCard({ totals, targets }: SummaryCardProps): ReactElement
           target={targets.kcal}
           total={kcal.total}
           eaten={kcal.eaten}
-          status={statusOf(kcal.total, targets.ranges.kcal)}
+          status={statusOf(kcal.total, targets.ranges.kcal, isKcalPartial)}
         />
       ) : (
         <Link href="/more/goal" className="mt-3 block text-sm font-medium text-primary">
           Đặt mục tiêu để biết mỗi ngày cần ăn bao nhiêu
         </Link>
       )}
+      {isKcalPartial ? (
+        <p className="mt-2 text-sm text-muted-foreground">
+          Chưa có calo của: {kcal.missing.join(", ")}
+        </p>
+      ) : null}
       {isPartlyEaten ? (
         <p className="mt-2 text-sm text-muted-foreground tabular-nums">
           Đã ăn {formatNumber(kcal.eaten)} kcal, {formatNumber(totals.nutrients.protein.eaten)} g
@@ -63,12 +72,14 @@ export function SummaryCard({ totals, targets }: SummaryCardProps): ReactElement
       ) : null}
       <dl className="mt-4 grid grid-cols-3 gap-3">
         {MACROS.map((key) => {
-          const { total, eaten } = totals.nutrients[key];
+          const { total, eaten, missing } = totals.nutrients[key];
           return (
             <div key={key}>
               <dt className="text-xs text-muted-foreground">{NUTRIENTS[key].label}</dt>
               <dd className="mb-1.5 tabular-nums">
-                <span className="font-semibold">{formatNumber(total)}</span>
+                <span className="font-semibold">
+                  {totalText(total, missing.length > 0, formatNumber)}
+                </span>
                 <span className="text-xs text-muted-foreground">
                   {targets ? ` / ${formatNumber(targets[key])}` : ""} g
                 </span>
@@ -79,7 +90,7 @@ export function SummaryCard({ totals, targets }: SummaryCardProps): ReactElement
                   target={targets[key]}
                   total={total}
                   eaten={eaten}
-                  status={statusOf(total, targets.ranges[key])}
+                  status={statusOf(total, targets.ranges[key], missing.length > 0)}
                 />
               ) : null}
             </div>
@@ -93,7 +104,9 @@ export function SummaryCard({ totals, targets }: SummaryCardProps): ReactElement
       >
         <span className="font-medium text-foreground">Tất cả chỉ số</span>
         {totals.cost.total > 0 ? (
-          <span className="ml-auto tabular-nums">{formatNumber(totals.cost.total)}đ</span>
+          <span className="ml-auto tabular-nums">
+            {totalText(totals.cost.total, isCostPartial, formatNumber)}đ
+          </span>
         ) : null}
         <ChevronRight
           aria-hidden
