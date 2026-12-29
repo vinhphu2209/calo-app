@@ -4,6 +4,8 @@ Format: [Keep a Changelog](https://keepachangelog.com). Versions: [SemVer](https
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-29
+
 ### Added
 
 - Today screen: add foods with a calculator keypad, mark them as planned or eaten, eat a part, copy earlier days, save templates, and see every nutrient against its target.
