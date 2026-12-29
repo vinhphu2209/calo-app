@@ -35,7 +35,7 @@ export function WeekTableHead({
           return (
             <th key={day} scope="col" className="min-w-14 border-b p-1 text-center">
               <Link
-                href={`/?day=${day}`}
+                href={isToday ? "/" : `/?day=${day}`}
                 title={`${weekdayName(day)}, ${shortDate(day)}`}
                 className={cn(
                   "flex min-h-11 flex-col items-center justify-center rounded-md px-1 active:bg-muted",

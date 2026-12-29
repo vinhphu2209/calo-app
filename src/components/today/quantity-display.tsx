@@ -1,6 +1,6 @@
 import type { ReactElement } from "react";
 
-import { formatQuantity } from "@/lib/domain";
+import { formatQuantity, MAX_QUANTITY } from "@/lib/domain";
 import { cn } from "@/lib/utils";
 
 import { type QuantityInput, readExpression, readQuantity } from "./quantity-input";
@@ -44,9 +44,11 @@ export function QuantityDisplay({
       <span className="block h-4 truncate text-xs text-muted-foreground tabular-nums">
         {value === null
           ? "Phép tính chưa đúng"
-          : readExpression(input)
-            ? `= ${formatQuantity(value)}`
-            : ""}
+          : value > MAX_QUANTITY
+            ? `Nhiều nhất ${formatQuantity(MAX_QUANTITY)}`
+            : readExpression(input)
+              ? `= ${formatQuantity(value)}`
+              : ""}
       </span>
     </button>
   );

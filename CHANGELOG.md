@@ -4,6 +4,13 @@ Format: [Keep a Changelog](https://keepachangelog.com). Versions: [SemVer](https
 
 ## [Unreleased]
 
+### Fixed
+
+- Offline: the app opens with everything that was logged before, so adding to a food no longer replaces an earlier entry. It loads the newest data when the connection returns.
+- Offline: another day no longer shows the page of today.
+- When the session has ended, waiting changes ask to sign in instead of waiting for a connection.
+- A quantity above 10,000 is refused on the keypad, not reported as a network problem.
+
 ## [0.1.1] - 2026-12-29
 
 ### Changed

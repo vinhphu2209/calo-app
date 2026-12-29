@@ -17,10 +17,18 @@ portions of one food on one day (ADR-0002), so sending it twice gives the same r
   comes to the front, gets a connection, and every 30 seconds.
 - The service worker keeps only `/`. This page carries the planned foods of the next seven days: it
   can be opened offline on a later day, and a change must not erase what was planned for that day.
+- The kept page is as old as the last full page load. A change that starts from it would erase what was
+  logged after that, so the phone also remembers the newest data that the server has confirmed, with
+  the server time of its page. Each part of the screen comes from the page or from that memory,
+  whichever is newer. The kept page is marked, and is loaded again once the server can be reached.
+- Only `/` is answered with the kept page, never another day.
+- When the session has ended, waiting changes stay and the screen asks to sign in.
 - Filling a day, templates, foods, weights and goals need a connection.
 
 ## Consequences
 
 - With two phones, the last change that reaches the server wins, per food and day.
 - A change that the server refuses is dropped with a message, because it would be refused every time.
-- Signing out deletes the kept page. Changes that wait stay on the phone for the same user.
+- The memory follows the pages this phone has seen, not what another phone logs while this one is
+  offline.
+- Signing out deletes the kept page and the memory. Changes that wait stay on the phone for the same user.

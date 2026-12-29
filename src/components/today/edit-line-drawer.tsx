@@ -10,6 +10,7 @@ import { CalculatorKeypad } from "./calculator-keypad";
 import { FoodFacts } from "./food-facts";
 import { QuantityDisplay } from "./quantity-display";
 import {
+  isPossible,
   pressBackspace,
   pressKey,
   type QuantityInput,
@@ -114,7 +115,7 @@ function EditLineForm({ line, getEatenTime, onSave }: EditLineFormProps): ReactE
           </Button>
           <Button
             className="h-12 flex-1 text-base"
-            disabled={newTotal === null || newEaten === null || newTotal < 0 || newEaten < 0}
+            disabled={!isPossible(newTotal) || !isPossible(newEaten)}
             onClick={save}
           >
             Lưu

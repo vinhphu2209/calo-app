@@ -7,23 +7,22 @@ import { toast } from "sonner";
 import { errorMessage } from "@/components/shared/error-message";
 import { Button } from "@/components/ui/button";
 import { useCurrentDay } from "@/hooks/use-current-day";
+import { useNewestToday } from "@/hooks/use-newest-today";
 import { usePendingDays } from "@/hooks/use-pending-days";
 import { useSendPending } from "@/hooks/use-send-pending";
 import {
   addPortion,
-  type DayKey,
   eatenTimeOn,
-  type Food,
+  type FillSource,
   type FoodPortions,
-  type FoodUsage,
   type Portion,
   setEaten,
   sumDay,
-  type Targets,
   toCounted,
   toLines,
   toPlannedItems,
 } from "@/lib/domain";
+import type { TodayData } from "@/lib/offline/known-today";
 import { saveChange, withPending } from "@/lib/offline/pending-days";
 import { addPlanned, saveFoodDay, saveTemplate } from "@/server/actions/day";
 
@@ -31,26 +30,16 @@ import { AddFoodDrawer, type NewPortion } from "./add-food-drawer";
 import { DayActionsDrawer } from "./day-actions-drawer";
 import { DayHeader } from "./day-header";
 import { EditLineDrawer } from "./edit-line-drawer";
-import { FillOptions, type FillSource } from "./fill-options";
+import { FillOptions } from "./fill-options";
 import { FoodLine } from "./food-line";
 import { SummaryCard } from "./summary-card";
 
-type SharedProps = {
-  userId: string;
-  day: DayKey;
-  today: DayKey;
-  foods: Food[];
-  usage: Record<string, FoodUsage>;
-  targets: Targets | null;
-  sources: FillSource[];
-};
-export type TodayScreenProps = SharedProps & {
-  /** Portions of the day; for today also those of the next days, for offline use. */
-  days: Readonly<Record<string, FoodPortions>>;
-};
+/** `days` has the portions of the day; for today also those of the next days, for offline use. */
+export type TodayScreenProps = TodayData & { userId: string };
 
 /** Picks the day to show: the page kept for offline use can be from an earlier day (ADR-0005). */
-export function TodayScreen({ days, ...props }: TodayScreenProps): ReactElement {
+export function TodayScreen({ userId, ...data }: TodayScreenProps): ReactElement {
+  const { days, ...props } = useNewestToday(userId, data);
   const today = useCurrentDay(props.today);
   const isOld = props.day === props.today && today !== props.today;
   const day = isOld ? today : props.day;
@@ -58,16 +47,26 @@ export function TodayScreen({ days, ...props }: TodayScreenProps): ReactElement 
   if (!portions) {
     return (
       <p data-today className="px-6 py-20 text-center text-muted-foreground">
-        Dữ liệu trên máy đã quá cũ. Bạn mở lại app khi có mạng nhé.
+        Dữ liệu trên máy đã quá cũ. App sẽ tự tải lại khi có mạng.
       </p>
     );
   }
   // "The day before" and "last week" were looked up for the earlier day.
   const sources = isOld ? props.sources.filter(({ kind }) => kind === "template") : props.sources;
   return (
-    <DayScreen key={day} {...props} day={day} today={today} portions={portions} sources={sources} />
+    <DayScreen
+      key={day}
+      {...props}
+      userId={userId}
+      day={day}
+      today={today}
+      portions={portions}
+      sources={sources}
+    />
   );
 }
+
+type DayScreenProps = Omit<TodayScreenProps, "days"> & { portions: FoodPortions };
 
 function DayScreen({
   userId,
@@ -78,7 +77,7 @@ function DayScreen({
   usage,
   targets,
   sources,
-}: SharedProps & { portions: FoodPortions }): ReactElement {
+}: DayScreenProps): ReactElement {
   const [isPending, startTransition] = useTransition();
   // Every tap shows at once; the server's answer replaces it, or takes it back after an error.
   const [shown, showPortions] = useOptimistic(savedPortions, (current, change: FoodPortions) => ({
@@ -87,7 +86,8 @@ function DayScreen({
   }));
   const pending = usePendingDays(userId);
   const portions = withPending(shown, pending, day);
-  useSendPending(userId, () => showPortions(withPending({}, pending, day)));
+  const [isSignedOut, setIsSignedOut] = useState(false);
+  useSendPending(userId, () => showPortions(withPending({}, pending, day)), setIsSignedOut);
   const [openFoodId, setOpenFoodId] = useState<string | null>(null);
   const [openDrawer, setOpenDrawer] = useState<"add" | "actions" | null>(null);
 
@@ -110,7 +110,10 @@ function DayScreen({
     run(async () => {
       showPortions({ [foodId]: next });
       const result = await saveChange(userId, { day, foodId, portions: next }, saveFoodDay);
-      if (result !== "sent" && result !== "waiting") toast.error(errorMessage(result));
+      setIsSignedOut(result === "unauthenticated");
+      if (result !== "sent" && result !== "waiting" && result !== "unauthenticated") {
+        toast.error(errorMessage(result));
+      }
     });
   }
 
@@ -154,7 +157,18 @@ function DayScreen({
           className="flex items-center justify-center gap-2 rounded-xl bg-muted px-3 py-2 text-sm"
         >
           <CloudOff aria-hidden className="size-4" />
-          {pending.length} thay đổi giữ trên máy, chờ có mạng để gửi
+          {isSignedOut ? (
+            <span>
+              {pending.length} thay đổi giữ trên máy. Phiên đăng nhập đã hết hạn,{" "}
+              {/* A full page load, because the proxy decides whether the session is over. */}
+              <a href="/login" className="font-medium text-primary underline">
+                đăng nhập lại
+              </a>{" "}
+              để gửi.
+            </span>
+          ) : (
+            `${pending.length} thay đổi giữ trên máy, chờ có mạng để gửi`
+          )}
         </p>
       ) : null}
       <SummaryCard totals={totals} targets={targets} />

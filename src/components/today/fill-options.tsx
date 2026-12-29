@@ -1,14 +1,7 @@
 import { CalendarDays, History, type LucideIcon, NotebookText } from "lucide-react";
 import type { ReactElement } from "react";
 
-import type { PlannedItem } from "@/lib/domain";
-
-export type FillSource = {
-  key: string;
-  kind: "yesterday" | "last-week" | "template";
-  label: string;
-  items: PlannedItem[];
-};
+import type { FillSource } from "@/lib/domain";
 
 export type FillOptionsProps = {
   sources: readonly FillSource[];
