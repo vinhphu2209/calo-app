@@ -4,6 +4,8 @@ Format: [Keep a Changelog](https://keepachangelog.com). Versions: [SemVer](https
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-29
+
 ### Fixed
 
 - Offline: the app opens with everything that was logged before, so adding to a food no longer replaces an earlier entry. It loads the newest data when the connection returns.
