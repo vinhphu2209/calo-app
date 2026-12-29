@@ -74,3 +74,13 @@ it("compares a value with a range", () => {
   expect(statusOf(4, { min: null, max: 3 })).toBe("high");
   expect(statusOf(4, undefined)).toBeNull();
 });
+
+it("does not judge a partly known value unless it proves something", () => {
+  const partial = (value: number, min: number | null, max: number | null) =>
+    statusOf(value, { min, max }, true);
+  expect(partial(1, 2, 3)).toBeNull();
+  expect(partial(2.5, 2, 3)).toBeNull();
+  expect(partial(0, null, 3)).toBeNull();
+  expect(partial(4, 2, 3)).toBe("high");
+  expect(partial(4, 2, null)).toBe("ok");
+});

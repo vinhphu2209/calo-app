@@ -1,5 +1,6 @@
 import { Fragment, type ReactElement } from "react";
 
+import { totalText } from "@/components/shared/total-text";
 import {
   ANIMAL_PROTEIN_RANGE,
   type DayKey,
@@ -44,20 +45,19 @@ const STATUS_CELL: Record<RangeStatus, { label: string; className: string }> = {
   },
 };
 
-function withMissingPrefix(formatted: string, value: number, hasMissing: boolean): string {
-  return hasMissing && value > 0 ? `≥ ${formatted}` : formatted;
-}
-
 export function NutrientsTable({ summary, today }: NutrientsTableProps): ReactElement {
   const { days, averages } = summary;
   const hasTargets = days.some((entry) => entry.targets !== null);
   const hasMissingCost = days.some(
     (entry) => entry.hasFood && entry.totals.cost.missing.length > 0,
   );
+  const hasProteinGap = days.some(
+    (entry) => entry.hasFood && entry.totals.nutrients.protein.missing.length > 0,
+  );
   const columnCount = days.length + 2;
 
   return (
-    <div className="w-full overflow-x-auto rounded-2xl border bg-card">
+    <div className="relative w-full overflow-x-auto rounded-2xl border bg-card">
       <table className="w-max min-w-full border-separate border-spacing-0">
         <WeekTableHead
           firstLabel="Chỉ số"
@@ -83,8 +83,7 @@ export function NutrientsTable({ summary, today }: NutrientsTableProps): ReactEl
                 const hasMissingAvg = days.some(
                   (entry) => entry.hasFood && entry.totals.nutrients[key].missing.length > 0,
                 );
-                const avgValue =
-                  avg === null ? null : withMissingPrefix(formatAmount(avg), avg, hasMissingAvg);
+                const avgValue = avg === null ? null : totalText(avg, hasMissingAvg, formatAmount);
                 return (
                   <tr key={key}>
                     <RowLabel label={NUTRIENTS[key].label} unit={NUTRIENTS[key].unit} />
@@ -96,14 +95,16 @@ export function NutrientsTable({ summary, today }: NutrientsTableProps): ReactEl
                       return (
                         <ValueCell
                           key={entry.day}
-                          value={withMissingPrefix(formatAmount(total), total, missing.length > 0)}
-                          status={statusOf(total, entry.targets?.ranges[key])}
+                          value={totalText(total, missing.length > 0, formatAmount)}
+                          status={statusOf(total, entry.targets?.ranges[key], missing.length > 0)}
                         />
                       );
                     })}
                     <ValueCell
                       value={avgValue}
-                      status={avg === null ? null : statusOf(avg, averages.ranges[key])}
+                      status={
+                        avg === null ? null : statusOf(avg, averages.ranges[key], hasMissingAvg)
+                      }
                       isAverage
                     />
                   </tr>
@@ -114,12 +115,13 @@ export function NutrientsTable({ summary, today }: NutrientsTableProps): ReactEl
                   <RowLabel label="Đạm động vật" unit="%" />
                   {days.map((entry) => {
                     const pct = entry.hasFood ? entry.totals.animalProteinPct : null;
+                    const isEstimate = entry.totals.nutrients.protein.missing.length > 0;
                     return (
                       <ValueCell
                         key={entry.day}
-                        value={pct === null ? null : formatAmount(pct)}
+                        value={pct === null ? null : shareText(pct, isEstimate)}
                         status={
-                          pct === null
+                          pct === null || isEstimate
                             ? null
                             : statusOf(pct, entry.targets ? ANIMAL_PROTEIN_RANGE : undefined)
                         }
@@ -130,10 +132,10 @@ export function NutrientsTable({ summary, today }: NutrientsTableProps): ReactEl
                     value={
                       averages.animalProteinPct === null
                         ? null
-                        : formatAmount(averages.animalProteinPct)
+                        : shareText(averages.animalProteinPct, hasProteinGap)
                     }
                     status={
-                      averages.animalProteinPct === null
+                      averages.animalProteinPct === null || hasProteinGap
                         ? null
                         : statusOf(
                             averages.animalProteinPct,
@@ -158,7 +160,7 @@ export function NutrientsTable({ summary, today }: NutrientsTableProps): ReactEl
               return (
                 <ValueCell
                   key={entry.day}
-                  value={withMissingPrefix(formatNumber(total), total, missing.length > 0)}
+                  value={totalText(total, missing.length > 0, formatNumber)}
                   status={null}
                   isLast
                 />
@@ -168,7 +170,7 @@ export function NutrientsTable({ summary, today }: NutrientsTableProps): ReactEl
               value={
                 averages.cost === null
                   ? null
-                  : withMissingPrefix(formatNumber(averages.cost), averages.cost, hasMissingCost)
+                  : totalText(averages.cost, hasMissingCost, formatNumber)
               }
               status={null}
               isAverage
@@ -180,6 +182,10 @@ export function NutrientsTable({ summary, today }: NutrientsTableProps): ReactEl
     </div>
   );
 }
+
+/** A share of a partly known amount can be off in both directions. */
+const shareText = (pct: number, isEstimate: boolean): string =>
+  `${isEstimate ? "≈ " : ""}${formatAmount(pct)}`;
 
 type RowLabelProps = {
   label: string;
@@ -229,7 +235,14 @@ function ValueCell({
         <span className="text-muted-foreground">–</span>
       ) : (
         <>
-          {value}
+          {value === "?" ? (
+            <span className="text-muted-foreground">
+              <span aria-hidden>?</span>
+              <span className="sr-only">Chưa rõ</span>
+            </span>
+          ) : (
+            value
+          )}
           {tone ? <span className="sr-only"> {tone.label}</span> : null}
         </>
       )}

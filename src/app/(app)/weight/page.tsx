@@ -20,13 +20,17 @@ export default async function WeightPage(): Promise<ReactElement> {
     getFoods(supabase),
     getPortions(supabase, addDays(today, -7), addDays(today, -1)),
   ]);
-  const { averages } = summarizeWeek({ week, portions, foods, body });
+  const { averages, days } = summarizeWeek({ week, portions, foods, body });
   return (
     <WeightScreen
       today={today}
       weights={body.weights}
       targets={targetsOn(today, body)}
-      recent={{ kcal: averages.nutrients.kcal, days: averages.daysWithFood }}
+      recent={{
+        kcal: averages.nutrients.kcal,
+        days: averages.daysWithFood,
+        isPartial: days.some(({ totals }) => totals.nutrients.kcal.missing.length > 0),
+      }}
     />
   );
 }
