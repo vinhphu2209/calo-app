@@ -30,11 +30,13 @@ export type WeightScreenProps = {
   /** Oldest first. */
   weights: readonly Weight[];
   targets: Targets | null;
+  /** Mean calories of the last seven days that have food. */
+  recent: { kcal: number | null; days: number };
 };
 
 const SHOWN = 30;
 
-export function WeightScreen({ today, weights, targets }: WeightScreenProps): ReactElement {
+export function WeightScreen({ today, weights, targets, recent }: WeightScreenProps): ReactElement {
   const { isPending, run } = useAction();
   const [day, setDay] = useState<string>(today);
   const [kg, setKg] = useState("");
@@ -90,6 +92,13 @@ export function WeightScreen({ today, weights, targets }: WeightScreenProps): Re
           <strong className="tabular-nums">{formatNumber(targets.kcal)} kcal</strong> và{" "}
           <strong className="tabular-nums">{formatNumber(targets.protein)} g đạm</strong> mỗi ngày,
           tự tính lại theo cân nặng mới nhất.
+          {recent.kcal !== null ? (
+            <>
+              {" "}
+              {recent.days} ngày gần đây bạn ăn trung bình{" "}
+              <strong className="tabular-nums">{formatNumber(recent.kcal)} kcal</strong>.
+            </>
+          ) : null}
         </p>
       ) : (
         <Link href="/more/goal" className="rounded-2xl bg-muted px-4 py-3 text-sm text-primary">

@@ -1,0 +1,26 @@
+# Applies new database migrations to the hosted project as `calo_owner` (ADR-0003).
+# Run it by hand on `main`, before the app that needs the migration is deployed. See docs/hosting.md.
+name: migrate
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: migrate
+  # Never stop a migration halfway.
+  cancel-in-progress: false
+
+jobs:
+  migrate:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: production
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: scripts/migrate-hosted.sh
+        env:
+          CALO_DB_URL: ${{ secrets.CALO_DB_URL }}

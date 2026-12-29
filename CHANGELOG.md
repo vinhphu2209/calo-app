@@ -7,3 +7,8 @@ Format: [Keep a Changelog](https://keepachangelog.com). Versions: [SemVer](https
 ### Added
 
 - Today screen: add foods with a calculator keypad, mark them as planned or eaten, eat a part, copy earlier days, save templates, and see every nutrient against its target.
+- Foods: add them from the pasted answer of any AI chat, or by hand; correct, hide and delete them.
+- Goal and weight: cut, maintain or bulk; targets follow the newest weight; trend line.
+- Week: every nutrient and every food per day, with averages.
+- Backup: export and import everything as one file.
+- Offline: the app opens and logs food without a connection, and sends it later.
