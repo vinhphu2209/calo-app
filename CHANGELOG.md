@@ -10,6 +10,11 @@ Format: [Keep a Changelog](https://keepachangelog.com). Versions: [SemVer](https
 - Offline: another day no longer shows the page of today.
 - When the session has ended, waiting changes ask to sign in instead of waiting for a connection.
 - A quantity above 10,000 is refused on the keypad, not reported as a network problem.
+- Saving the goal no longer overwrites a newer weight, and an empty percentage no longer blocks "maintain".
+- The date on the weight screen moves on to the new day when the app stays open overnight.
+- Changing a food shows how much counts as eaten before it is saved. Typing 0 in total and an amount in eaten no longer removes the food.
+- A price typed as `15.000` or `15,000` is fifteen thousand, not 15.
+- Pasted AI answers: `1,200` is read as 1200; doubtful numbers, skipped columns and a missing unit are pointed out.
 
 ## [0.1.1] - 2026-12-29
 

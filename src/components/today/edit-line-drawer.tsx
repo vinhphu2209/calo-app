@@ -4,7 +4,7 @@ import { type ReactElement, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from "@/components/ui/drawer";
-import { type DayLine, type Portion, setEaten, setTotal } from "@/lib/domain";
+import { type DayLine, editPortions, type Portion, roundQuantity, sumPortions } from "@/lib/domain";
 
 import { CalculatorKeypad } from "./calculator-keypad";
 import { FoodFacts } from "./food-facts";
@@ -58,24 +58,40 @@ type EditLineFormProps = {
   onSave: (portions: Portion[]) => void;
 };
 
+type Field = "total" | "eaten";
+
 function EditLineForm({ line, getEatenTime, onSave }: EditLineFormProps): ReactElement {
   const { food, portions, sums } = line;
-  const [field, setField] = useState<"total" | "eaten">("total");
-  const [total, setTotalInput] = useState(() => quantityInput(sums.total));
-  const [eaten, setEatenInput] = useState(() => quantityInput(sums.eaten));
+  const [field, setField] = useState<Field>("total");
+  const [typed, setTyped] = useState<Partial<Record<Field, QuantityInput>>>({});
+  const [last, setLast] = useState<Field>("total");
 
-  const change = (update: (input: QuantityInput) => QuantityInput) =>
-    field === "total" ? setTotalInput(update) : setEatenInput(update);
-  const newTotal = readQuantity(total);
-  const newEaten = readQuantity(eaten);
+  const total = typed.total ? readQuantity(typed.total) : sums.total;
+  const eaten = typed.eaten ? readQuantity(typed.eaten) : sums.eaten;
+  const canSave = isPossible(total) && isPossible(eaten);
+  const next = canSave
+    ? editPortions(
+        portions,
+        {
+          total: typed.total ? total : null,
+          expression: typed.total ? readExpression(typed.total) : null,
+          eaten: typed.eaten ? eaten : null,
+          last,
+        },
+        getEatenTime(),
+      )
+    : portions;
 
-  function save(): void {
-    if (newTotal === null || newEaten === null) return;
-    let next: Portion[] = portions;
-    if (newTotal !== sums.total) next = setTotal(next, newTotal, readExpression(total));
-    // Only what the user typed: changing the total can change what is eaten by itself.
-    if (newEaten !== sums.eaten && next.length > 0) next = setEaten(next, newEaten, getEatenTime());
-    onSave(next);
+  // Both fields show what will be saved, because changing one can change the other.
+  const result = canSave ? sumPortions(next) : null;
+  const shown = (key: Field): QuantityInput => {
+    const input = typed[key];
+    const isSaved = !result || (input && roundQuantity(readQuantity(input) ?? 0) === result[key]);
+    return input && isSaved ? input : quantityInput((result ?? sums)[key]);
+  };
+  function change(update: (input: QuantityInput) => QuantityInput): void {
+    setTyped({ ...typed, [field]: update(shown(field)) });
+    setLast(field);
   }
 
   return (
@@ -88,19 +104,19 @@ function EditLineForm({ line, getEatenTime, onSave }: EditLineFormProps): ReactE
           <QuantityDisplay
             label="Cả ngày"
             unit={food.unit}
-            input={total}
+            input={shown("total")}
             isActive={field === "total"}
             onSelect={() => setField("total")}
           />
           <QuantityDisplay
             label="Đã ăn"
             unit={food.unit}
-            input={eaten}
+            input={shown("eaten")}
             isActive={field === "eaten"}
             onSelect={() => setField("eaten")}
           />
         </div>
-        <FoodFacts food={food} quantity={Math.max(newTotal ?? 0, newEaten ?? 0)} />
+        <FoodFacts food={food} quantity={result?.total ?? 0} />
         <CalculatorKeypad
           onKey={(key) => change((input) => pressKey(input, key))}
           onBackspace={() => change(pressBackspace)}
@@ -115,8 +131,8 @@ function EditLineForm({ line, getEatenTime, onSave }: EditLineFormProps): ReactE
           </Button>
           <Button
             className="h-12 flex-1 text-base"
-            disabled={!isPossible(newTotal) || !isPossible(newEaten)}
-            onClick={save}
+            disabled={!canSave}
+            onClick={() => onSave(next)}
           >
             Lưu
           </Button>

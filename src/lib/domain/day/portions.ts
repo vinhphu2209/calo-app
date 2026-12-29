@@ -84,6 +84,29 @@ export function setEaten(portions: readonly Portion[], eaten: number, now: strin
   return [...after, ...planned(sums.total - next)];
 }
 
+export type PortionEdit = {
+  /** Null while the user has not typed it. */
+  total: number | null;
+  /** The calculation behind the total. */
+  expression: string | null;
+  eaten: number | null;
+  /** When the two do not fit together, the one typed last wins. */
+  last: "total" | "eaten";
+};
+
+/** What a food becomes when its total, what is eaten of it, or both are typed. */
+export function editPortions(
+  portions: readonly Portion[],
+  { total, expression, eaten, last }: PortionEdit,
+  now: string,
+): Portion[] {
+  const isNewTotal = total !== null && roundQuantity(total) !== sumPortions(portions).total;
+  const next = isNewTotal ? setTotal(portions, total, expression) : [...portions];
+  if (eaten === null) return next;
+  const limit = last === "total" ? sumPortions(next).total : Infinity;
+  return setEaten(next, Math.min(eaten, limit), now);
+}
+
 /** Adds to what the day has. */
 export function addPortion(portions: readonly Portion[], portion: Portion): Portion[] {
   if (portion.eatenAt !== null) return [...portions, portion];
