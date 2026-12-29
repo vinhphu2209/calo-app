@@ -86,4 +86,4 @@ The app gives a prompt to copy. The answer has one line per food, values separat
 | P1-06 | Week view | Done |
 | P1-07 | Backup export and import; move the sheet's data | Done |
 | P2-01 | Offline logging | Done |
-| P2-02 | Hosted environments in the shared Supabase projects, first release | Set up, waits for Phú (docs/hosting.md) |
+| P2-02 | Hosted environments in the shared Supabase projects, first release | Done |
