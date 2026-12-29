@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import type { ReactElement } from "react";
 
+import { ServiceWorker } from "@/components/pwa/service-worker";
 import type { FillSource } from "@/components/today/fill-options";
 import { TodayScreen } from "@/components/today/today-screen";
 import {
@@ -23,13 +24,17 @@ export const metadata: Metadata = { title: "Hôm nay" };
 
 /** Days to look back for the foods used most. */
 const USAGE_DAYS = 30;
+/** Days that the page kept for offline use can be opened on later (ADR-0005). */
+const DAYS_AHEAD = 7;
 
 export default async function TodayPage({ searchParams }: PageProps<"/">): Promise<ReactElement> {
-  const { supabase } = await requireSession();
+  const { supabase, userId } = await requireSession();
   const day = await dayParam(searchParams);
+  const today = dayKeyOf(new Date());
+  const daysAhead = day === today ? DAYS_AHEAD : 0;
   const [foods, portions, templates, body] = await Promise.all([
     getFoods(supabase),
-    getPortions(supabase, addDays(day, -USAGE_DAYS), day),
+    getPortions(supabase, addDays(day, -USAGE_DAYS), addDays(day, daysAhead)),
     getTemplates(supabase),
     getBody(supabase),
   ]);
@@ -59,15 +64,23 @@ export default async function TodayPage({ searchParams }: PageProps<"/">): Promi
   ];
 
   return (
-    <TodayScreen
-      key={day}
-      day={day}
-      today={dayKeyOf(new Date())}
-      foods={foods}
-      portions={portionsOfDay(portions, day)}
-      usage={countUsage(portions)}
-      targets={targetsOn(day, body)}
-      sources={sources}
-    />
+    <>
+      <ServiceWorker userId={userId} />
+      <TodayScreen
+        userId={userId}
+        day={day}
+        today={today}
+        foods={foods}
+        days={Object.fromEntries(
+          Array.from({ length: daysAhead + 1 }, (_, index) => {
+            const key = addDays(day, index);
+            return [key, portionsOfDay(portions, key)];
+          }),
+        )}
+        usage={countUsage(portions.filter((portion) => portion.day <= day))}
+        targets={targetsOn(day, body)}
+        sources={sources}
+      />
+    </>
   );
 }

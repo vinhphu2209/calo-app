@@ -8,3 +8,4 @@ export * from "./goals";
 export * from "./nutrition";
 export * from "./result";
 export * from "./time";
+export * from "./week";

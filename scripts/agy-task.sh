@@ -17,7 +17,8 @@ if [ -d "$worktree" ]; then
     echo "The worktree $worktree has uncommitted changes. Finish them first." >&2
     exit 1
   fi
-  git -C "$worktree" switch --quiet -c "$branch" origin/develop
+  git -C "$worktree" switch --quiet "$branch" 2>/dev/null ||
+    git -C "$worktree" switch --quiet -c "$branch" origin/develop
 else
   git -C "$repo" worktree add --quiet -b "$branch" "$worktree" origin/develop
 fi
@@ -26,6 +27,7 @@ task="$(gh issue view "$issue" --repo vinhphu2209/calo-app --json title,body --j
 cd "$worktree"
 exec "$agy" --mode accept-edits --sandbox --add-dir "$worktree" --print "Read AGENTS.md, .agents/rules/antigravity-role.md, docs/plan.md and docs/conventions.md first.
 You run headless in a sandbox: only edit files in this folder. Do not commit, push, install packages or start servers.
+You have no shell: a single command call ends the whole run with nothing done. List, search, read and write files with your file tools only. The reviewer runs the tests.
 
 Do this issue completely, with unit tests:
 
