@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import { addPortion, type Portion, setEaten, setTotal, sumPortions } from "./portions";
+import {
+  addPortion,
+  editPortions,
+  type Portion,
+  type PortionEdit,
+  setEaten,
+  setTotal,
+  sumPortions,
+} from "./portions";
 
 const NOW = "2026-12-29T12:00:00.000Z";
 const EARLIER = "2026-12-29T01:00:00.000Z";
@@ -60,6 +68,34 @@ describe("setTotal", () => {
 
   it("keeps the calculation of a single portion", () => {
     expect(setTotal([], 1.45, "2.65-1.2")).toEqual([plan(1.45, "2.65-1.2")]);
+  });
+});
+
+describe("editPortions", () => {
+  const edit = (portions: Portion[], change: Partial<PortionEdit>) =>
+    sumPortions(
+      editPortions(
+        portions,
+        { total: null, expression: null, eaten: null, last: "total", ...change },
+        NOW,
+      ),
+    );
+
+  it("keeps everything eaten when only the total is corrected", () => {
+    expect(edit([ate(1)], { total: 2 })).toEqual({ total: 2, eaten: 2, left: 0 });
+  });
+
+  it("keeps what was typed as eaten when the total changes too", () => {
+    expect(edit([ate(1)], { total: 2, eaten: 1 })).toEqual({ total: 2, eaten: 1, left: 1 });
+    expect(edit([plan(1)], { total: 2, eaten: 1 })).toEqual({ total: 2, eaten: 1, left: 1 });
+  });
+
+  it("follows the field that was typed last when they do not fit together", () => {
+    const both = { total: 1, eaten: 1.5 };
+    expect(edit([plan(3)], { ...both, last: "eaten" })).toMatchObject({ total: 1.5, eaten: 1.5 });
+    expect(edit([plan(3)], { ...both, last: "total" })).toMatchObject({ total: 1, eaten: 1 });
+    expect(edit([ate(1)], { total: 0, eaten: 0.5, last: "eaten" })).toMatchObject({ total: 0.5 });
+    expect(edit([ate(1)], { total: 0, eaten: 0.5, last: "total" })).toMatchObject({ total: 0 });
   });
 });
 

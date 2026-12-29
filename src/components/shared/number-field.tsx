@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
 import { selectAllOnFocus } from "./input-caret";
+import { readNumberField } from "./number-text";
 
 export type NumberFieldProps = {
   label: string;
@@ -43,15 +44,4 @@ export function NumberField({
       />
     </div>
   );
-}
-
-/** Null when empty, NaN when it is not a number. Accepts a decimal comma. */
-export function readNumberField(text: string): number | null {
-  const trimmed = text.trim();
-  if (trimmed === "") return null;
-  return /^\d+(?:[.,]\d*)?$/.test(trimmed) ? Number(trimmed.replace(",", ".")) : NaN;
-}
-
-export function toNumberField(value: number | null | undefined): string {
-  return value === null || value === undefined ? "" : String(value).replace(".", ",");
 }

@@ -1,4 +1,10 @@
-import { NUTRIENT_KEYS, type NutrientKey, NUTRIENTS, type Nutrients } from "../nutrition";
+import {
+  formatQuantity,
+  NUTRIENT_KEYS,
+  type NutrientKey,
+  NUTRIENTS,
+  type Nutrients,
+} from "../nutrition";
 import {
   FOOD_CATEGORIES,
   FOOD_CATEGORY_KEYS,
@@ -11,6 +17,8 @@ import { foldText } from "./search";
 type Column = "name" | "category" | "unit" | "animal" | NutrientKey;
 
 const COLUMNS: readonly Column[] = ["name", "category", "unit", "animal", ...NUTRIENT_KEYS];
+
+const PARENTHESES = /\s*\(([^)]*)\)$/;
 
 const HEADERS: Record<Column, string> = {
   name: "Tên",
@@ -51,11 +59,26 @@ export type PastedFood = {
 export type PasteProblem = { line: number; message: string };
 export type PasteResult = { foods: PastedFood[]; problems: PasteProblem[] };
 
+/** Other names that an AI gives the columns, without diacritics. */
+const OTHER_NAMES: Partial<Record<Column, readonly string[]>> = {
+  name: ["ten mon", "mon", "mon an", "thuc pham"],
+  category: ["nhom mon", "nhom thuc pham", "loai"],
+  unit: ["don vi tinh"],
+  kcal: ["calories", "kcal", "nang luong"],
+  protein: ["protein", "chat dam"],
+  carbs: ["carb", "carbohydrate", "tinh bot"],
+  fat: ["beo", "fat", "lipid"],
+  fibre: ["xo", "fiber", "fibre"],
+  omega3: ["omega 3"],
+  vitaminD: ["vitamin d"],
+};
+
 const HEADER_NAMES = new Map<string, Column>(
-  COLUMNS.flatMap((column) => [
-    [foldText(HEADERS[column]), column],
-    [foldText(HEADERS[column].replace(/\s*\(.*\)$/, "")), column],
-  ]),
+  COLUMNS.flatMap((column) =>
+    [foldText(HEADERS[column].replace(PARENTHESES, "")), ...(OTHER_NAMES[column] ?? [])].map(
+      (name) => [name, column],
+    ),
+  ),
 );
 
 function splitLine(line: string, columnCount: number): string[] {
@@ -74,20 +97,46 @@ function splitLine(line: string, columnCount: number): string[] {
   return [line.trim()];
 }
 
+function readColumn(cell: string): Column | null {
+  const text = cell.replace(/\*/g, "").trim();
+  const column = HEADER_NAMES.get(foldText(text.replace(PARENTHESES, "")));
+  if (!column) return null;
+  // Numbers in another unit, such as vitamin D in mcg, would be wrong.
+  const unit = PARENTHESES.exec(text)?.[1];
+  const isOther = unit !== undefined && column in NUTRIENTS;
+  if (isOther && foldText(unit) !== foldText(NUTRIENTS[column as NutrientKey].unit)) return null;
+  return column;
+}
+
 /** The columns of a header line, or null when the line is not a header. */
 function readHeader(cells: readonly string[]): (Column | null)[] | null {
-  const columns = cells.map((cell) => HEADER_NAMES.get(foldText(cell.replace(/\*/g, ""))) ?? null);
+  const columns = cells.map(readColumn);
   return columns.includes("name") && columns.includes("kcal") ? columns : null;
 }
 
-/** Undefined when unknown, null when it cannot be read. */
+const withoutUnit = (text: string): string => text.replace(/\s*(?:kcal|g|mg|iu)$/i, "");
+
+/** Three digits after the only separator: thousands or decimals, nobody can tell. */
+const DOUBTFUL = /^[1-9]\d{0,2}[.,]\d{3}$/;
+
+/**
+ * Undefined when unknown, null when it cannot be read. The prompt asks for decimal points, so a
+ * comma before three digits separates thousands.
+ */
 function readNumber(cell: string): number | undefined | null {
   const text = cell.replace(/^[~≈<]\s*/, "");
   if (["", "?", "-", "–", "—"].includes(text) || /^(n\/a|null|unknown)$/i.test(text)) {
     return undefined;
   }
-  const match = /^(\d+(?:[.,]\d+)?)\s*(?:kcal|g|mg|iu)?$/i.exec(text);
-  return match?.[1] ? Number(match[1].replace(",", ".")) : null;
+  const digits = withoutUnit(text);
+  if (/^[1-9]\d{0,2}(?:,\d{3})+(?:\.\d+)?$/.test(digits)) return Number(digits.replaceAll(",", ""));
+  if (
+    /^[1-9]\d{0,2}(?:\.\d{3})+,\d+$/.test(digits) ||
+    /^[1-9]\d{0,2}(?:\.\d{3}){2,}$/.test(digits)
+  ) {
+    return Number(digits.replaceAll(".", "").replace(",", "."));
+  }
+  return /^\d+(?:[.,]\d+)?$/.test(digits) ? Number(digits.replace(",", ".")) : null;
 }
 
 function readCategory(cell: string): FoodCategory {
@@ -122,6 +171,11 @@ export function parsePastedFoods(text: string): PasteResult {
     const header = readHeader(cells);
     if (header) {
       columns = header;
+      const ignored = cells.filter((cell, position) => cell !== "" && header[position] === null);
+      if (ignored.length > 0) {
+        const message = `Không đọc được cột: ${ignored.join(", ")}. App bỏ qua các cột này.`;
+        result.problems.push({ line: index + 1, message });
+      }
       return;
     }
     // Sentences around the table.
@@ -135,8 +189,13 @@ export function parsePastedFoods(text: string): PasteResult {
     const read = (column: Column) => cells[columns.indexOf(column)] ?? "";
     const nutrients: Nutrients = {};
     const unread: string[] = [];
+    const doubtful: string[] = [];
     for (const key of NUTRIENT_KEYS) {
-      const value = readNumber(read(key));
+      const cell = read(key);
+      const value = readNumber(cell);
+      if (typeof value === "number" && DOUBTFUL.test(withoutUnit(cell))) {
+        doubtful.push(`${NUTRIENTS[key].label} ghi ${cell}, app đọc là ${formatQuantity(value)}`);
+      }
       if (value === null) unread.push(NUTRIENTS[key].label);
       else if (value !== undefined) nutrients[key] = value;
     }
@@ -158,6 +217,8 @@ export function parsePastedFoods(text: string): PasteResult {
       fields: parsed.data,
       warnings: [
         ...(unread.length > 0 ? [`Không đọc được: ${unread.join(", ")}`] : []),
+        ...doubtful.map((text) => `Kiểm tra lại: ${text}`),
+        ...(read("unit") === "" ? ["Chưa có đơn vị, app lấy lạng"] : []),
         ...(nutrients.kcal === undefined ? ["Chưa có calo"] : []),
         ...(calories ? [calories] : []),
       ],

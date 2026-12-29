@@ -6,11 +6,13 @@ import { type FormEvent, type ReactElement, useState } from "react";
 import { toast } from "sonner";
 
 import { errorMessage } from "@/components/shared/error-message";
-import { NumberField, readNumberField } from "@/components/shared/number-field";
+import { NumberField } from "@/components/shared/number-field";
+import { readNumberField } from "@/components/shared/number-text";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAction } from "@/hooks/use-action";
+import { useCurrentDay } from "@/hooks/use-current-day";
 import {
   type DayKey,
   formatNumber,
@@ -36,9 +38,17 @@ export type WeightScreenProps = {
 
 const SHOWN = 30;
 
-export function WeightScreen({ today, weights, targets, recent }: WeightScreenProps): ReactElement {
+export function WeightScreen({
+  weights,
+  targets,
+  recent,
+  ...props
+}: WeightScreenProps): ReactElement {
+  const today = useCurrentDay(props.today);
   const { isPending, run } = useAction();
-  const [day, setDay] = useState<string>(today);
+  // The app can stay open overnight: a day chosen yesterday must not get the weight of today.
+  const [chosen, setChosen] = useState<{ day: string; on: DayKey } | null>(null);
+  const day = chosen?.on === today ? chosen.day : today;
   const [kg, setKg] = useState("");
   const latest = weights.at(-1);
 
@@ -52,7 +62,10 @@ export function WeightScreen({ today, weights, targets, recent }: WeightScreenPr
     run(
       () => saveWeight(parsed.data),
       "Đã lưu cân nặng",
-      () => setKg(""),
+      () => {
+        setKg("");
+        setChosen(null);
+      },
     );
   }
 
@@ -77,7 +90,7 @@ export function WeightScreen({ today, weights, targets, recent }: WeightScreenPr
             value={day}
             max={today}
             required
-            onChange={(event) => setDay(event.target.value)}
+            onChange={(event) => setChosen({ day: event.target.value, on: today })}
             className="h-12 appearance-none text-base"
           />
         </div>

@@ -6,7 +6,8 @@ import { toast } from "sonner";
 
 import { BackHeader } from "@/components/shared/back-header";
 import { errorMessage } from "@/components/shared/error-message";
-import { NumberField, readNumberField, toNumberField } from "@/components/shared/number-field";
+import { NumberField } from "@/components/shared/number-field";
+import { readNumberField, toNumberField } from "@/components/shared/number-text";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
@@ -57,7 +58,10 @@ export function GoalScreen({ today, ...saved }: GoalScreenProps): ReactElement {
   const [sex, setSex] = useState(saved.profile?.sex ?? "male");
   const [birthYear, setBirthYear] = useState(toNumberField(saved.profile?.birthYear));
   const [height, setHeight] = useState(toNumberField(saved.profile?.heightCm));
-  const [kg, setKg] = useState(toNumberField(saved.kg));
+  // Next keeps this screen in memory. What was typed counts only while it would replace the same
+  // weight: a newer one from the weight screen must not be overwritten.
+  const [typedKg, setTypedKg] = useState<{ text: string; replaces: number | null } | null>(null);
+  const kg = typedKg?.replaces === saved.kg ? typedKg.text : toNumberField(saved.kg);
   const [mode, setMode] = useState(initial.mode);
   const [adjustPct, setAdjustPct] = useState(toNumberField(initial.adjustPct));
   const [activity, setActivity] = useState(String(initial.activityFactor));
@@ -85,7 +89,8 @@ export function GoalScreen({ today, ...saved }: GoalScreenProps): ReactElement {
   });
   const goal = GoalSchema.safeParse({
     mode,
-    adjustPct: readNumberField(adjustPct),
+    // Not used and not shown when maintaining, so what is left in the field must not matter.
+    adjustPct: mode === "maintain" ? initial.adjustPct : readNumberField(adjustPct),
     activityFactor: Number(activity),
     proteinPerKg: readNumberField(proteinPerKg),
     fatPct: readNumberField(fatPct),
@@ -147,7 +152,12 @@ export function GoalScreen({ today, ...saved }: GoalScreenProps): ReactElement {
         <div className="grid grid-cols-3 gap-3">
           <NumberField label="Năm sinh" value={birthYear} onChange={setBirthYear} />
           <NumberField label="Cao" unit="cm" value={height} onChange={setHeight} />
-          <NumberField label="Nặng" unit="kg" value={kg} onChange={setKg} />
+          <NumberField
+            label="Nặng"
+            unit="kg"
+            value={kg}
+            onChange={(text) => setTypedKg({ text, replaces: saved.kg })}
+          />
         </div>
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="activity">Mức vận động</Label>
@@ -219,7 +229,8 @@ export function GoalScreen({ today, ...saved }: GoalScreenProps): ReactElement {
         Lưu
       </Button>
       <p className="-mt-3 text-center text-sm text-muted-foreground">
-        Áp dụng từ hôm nay; các ngày trước giữ mục tiêu cũ.
+        Mục tiêu và cân nặng áp dụng từ hôm nay; các ngày trước giữ mục tiêu cũ. Riêng giới tính,
+        năm sinh, chiều cao và ngưỡng riêng tính lại cho mọi ngày.
       </p>
     </form>
   );

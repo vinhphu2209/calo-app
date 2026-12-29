@@ -4,7 +4,8 @@ import { type FormEvent, type ReactElement, useState } from "react";
 import { toast } from "sonner";
 
 import { errorMessage } from "@/components/shared/error-message";
-import { NumberField, readNumberField, toNumberField } from "@/components/shared/number-field";
+import { NumberField } from "@/components/shared/number-field";
+import { readNumberField, toNumberField } from "@/components/shared/number-text";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -57,7 +58,7 @@ export function FoodForm({ initial, isPending, onSubmit }: FoodFormProps): React
       category,
       isAnimal,
       nutrients,
-      price: readNumberField(price),
+      price: readNumberField(price, { isWhole: true }),
       dailyMax: readNumberField(dailyMax),
     });
     if (parsed.success) onSubmit(parsed.data);

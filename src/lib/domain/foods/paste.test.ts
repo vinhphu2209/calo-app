@@ -74,6 +74,46 @@ describe("parsePastedFoods", () => {
     ]);
   });
 
+  it("reads thousands, and asks to check a number that can mean two things", () => {
+    const { foods } = parsePastedFoods(
+      "Tên | Đơn vị | Calo | Kali | Natri | Canxi | Sắt\nX | tô | 500 | 1,200 mg | 1.200 | 1,234.5 | 0,125",
+    );
+    expect(foods[0]?.fields.nutrients).toEqual({
+      kcal: 500,
+      potassium: 1200,
+      sodium: 1.2,
+      calcium: 1234.5,
+      iron: 0.125,
+    });
+    expect(foods[0]?.warnings).toEqual([
+      "Kiểm tra lại: Kali ghi 1,200 mg, app đọc là 1.200",
+      "Kiểm tra lại: Natri ghi 1.200, app đọc là 1,2",
+    ]);
+  });
+
+  it("knows other names of columns, and tells which ones it skips", () => {
+    const { foods, problems } = parsePastedFoods(
+      "Tên món | Đơn vị tính | Calo (kcal) | Béo (g) | Vitamin D (IU) | Vitamin D3 (mcg) | Đường\nX | tô | 500 | 15 | 40 | 1 | 9",
+    );
+    expect(foods[0]?.fields).toMatchObject({
+      name: "X",
+      unit: "tô",
+      nutrients: { kcal: 500, fat: 15, vitaminD: 40 },
+    });
+    expect(problems).toEqual([
+      {
+        line: 1,
+        message: "Không đọc được cột: Vitamin D3 (mcg), Đường. App bỏ qua các cột này.",
+      },
+    ]);
+  });
+
+  it("tells when the unit is missing", () => {
+    expect(parsePastedFoods("Tên | Calo\nTáo | 52").foods[0]?.warnings).toEqual([
+      "Chưa có đơn vị, app lấy lạng",
+    ]);
+  });
+
   it("reports a line with the wrong number of columns", () => {
     expect(parsePastedFoods("X | Khác | gói").problems).toEqual([
       { line: 1, message: `Có 3 cột, cần ${COUNT} cột` },
