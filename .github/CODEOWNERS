@@ -1,0 +1,4 @@
+# CODEOWNERS — solo repo: every path belongs to the maintainer account.
+# Both agents may edit every path.
+
+*                               @vinhphu2209

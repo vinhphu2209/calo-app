@@ -1,0 +1,73 @@
+import type { Metadata } from "next";
+import type { ReactElement } from "react";
+
+import type { FillSource } from "@/components/today/fill-options";
+import { TodayScreen } from "@/components/today/today-screen";
+import {
+  addDays,
+  countUsage,
+  dayKeyOf,
+  portionsOfDay,
+  targetsOn,
+  toLines,
+  toPlannedItems,
+  weekdayName,
+} from "@/lib/domain";
+import { getBody } from "@/server/queries/body";
+import { getPortions, getTemplates } from "@/server/queries/days";
+import { getFoods } from "@/server/queries/foods";
+import { dayParam } from "@/server/search-params";
+import { requireSession } from "@/server/session";
+
+export const metadata: Metadata = { title: "Hôm nay" };
+
+/** Days to look back for the foods used most. */
+const USAGE_DAYS = 30;
+
+export default async function TodayPage({ searchParams }: PageProps<"/">): Promise<ReactElement> {
+  const { supabase } = await requireSession();
+  const day = await dayParam(searchParams);
+  const [foods, portions, templates, body] = await Promise.all([
+    getFoods(supabase),
+    getPortions(supabase, addDays(day, -USAGE_DAYS), day),
+    getTemplates(supabase),
+    getBody(supabase),
+  ]);
+
+  const itemsOf = (source: typeof day) =>
+    toPlannedItems(toLines(portionsOfDay(portions, source), foods));
+  const hidden = new Set(foods.filter((food) => food.isArchived).map((food) => food.id));
+  const sources: FillSource[] = [
+    {
+      key: "yesterday",
+      kind: "yesterday",
+      label: `Ngày trước (${weekdayName(addDays(day, -1))})`,
+      items: itemsOf(addDays(day, -1)),
+    },
+    {
+      key: "last-week",
+      kind: "last-week",
+      label: `${weekdayName(day)} tuần trước`,
+      items: itemsOf(addDays(day, -7)),
+    },
+    ...templates.map((template) => ({
+      key: template.id,
+      kind: "template" as const,
+      label: template.name,
+      items: template.items.filter((item) => !hidden.has(item.foodId)),
+    })),
+  ];
+
+  return (
+    <TodayScreen
+      key={day}
+      day={day}
+      today={dayKeyOf(new Date())}
+      foods={foods}
+      portions={portionsOfDay(portions, day)}
+      usage={countUsage(portions)}
+      targets={targetsOn(day, body)}
+      sources={sources}
+    />
+  );
+}

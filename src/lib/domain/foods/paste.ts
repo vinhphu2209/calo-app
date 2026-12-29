@@ -1,0 +1,167 @@
+import { NUTRIENT_KEYS, type NutrientKey, NUTRIENTS, type Nutrients } from "../nutrition";
+import {
+  FOOD_CATEGORIES,
+  FOOD_CATEGORY_KEYS,
+  type FoodCategory,
+  type FoodFields,
+  FoodFieldsSchema,
+} from "./schema";
+import { foldText } from "./search";
+
+type Column = "name" | "category" | "unit" | "animal" | NutrientKey;
+
+const COLUMNS: readonly Column[] = ["name", "category", "unit", "animal", ...NUTRIENT_KEYS];
+
+const HEADERS: Record<Column, string> = {
+  name: "Tên",
+  category: "Nhóm",
+  unit: "Đơn vị",
+  animal: "Đạm động vật",
+  ...(Object.fromEntries(
+    NUTRIENT_KEYS.map((key) => [key, `${NUTRIENTS[key].label} (${NUTRIENTS[key].unit})`]),
+  ) as Record<NutrientKey, string>),
+};
+
+/** The text to give to any AI chat (ADR-0004). */
+export function buildFoodPrompt(foodNames = ""): string {
+  const wanted = foodNames.trim() || "<ghi tên món ở đây, mỗi món một dòng>";
+  return [
+    "Bạn là chuyên gia dinh dưỡng. Hãy cho biết thành phần dinh dưỡng của các món sau:",
+    wanted,
+    "",
+    "Trả lời đúng một khối văn bản, không giải thích. Dòng đầu là tiêu đề dưới đây, sau đó mỗi món một dòng, các cột ngăn bởi dấu |:",
+    COLUMNS.map((column) => HEADERS[column]).join(" | "),
+    "",
+    "Quy tắc:",
+    `- Nhóm: một trong ${FOOD_CATEGORY_KEYS.map((key) => FOOD_CATEGORIES[key]).join(", ")}.`,
+    '- Đơn vị: "lạng" nghĩa là 100 g phần ăn được. Món đóng gói hoặc đếm được thì ghi viên, gói, hộp, tô, cái…',
+    "- Mọi chỉ số tính cho 1 đơn vị đã ghi. Ghi rõ sống hoặc chín trong tên nếu có khác biệt.",
+    "- Đạm động vật: 1 nếu đạm chủ yếu từ động vật, 0 nếu không.",
+    "- Chỉ ghi số, dùng dấu chấm cho phần thập phân, không ghi đơn vị đo.",
+    "- Không biết chắc thì ghi ?, không ghi 0. Chỉ ghi 0 khi thật sự không có.",
+    `- Mỗi dòng đủ ${COLUMNS.length} cột.`,
+  ].join("\n");
+}
+
+export type PastedFood = {
+  fields: FoodFields;
+  /** Vietnamese hints for the preview; the food can still be saved. */
+  warnings: string[];
+};
+export type PasteProblem = { line: number; message: string };
+export type PasteResult = { foods: PastedFood[]; problems: PasteProblem[] };
+
+const HEADER_NAMES = new Map<string, Column>(
+  COLUMNS.flatMap((column) => [
+    [foldText(HEADERS[column]), column],
+    [foldText(HEADERS[column].replace(/\s*\(.*\)$/, "")), column],
+  ]),
+);
+
+function splitLine(line: string, columnCount: number): string[] {
+  if (line.includes("|")) {
+    return line
+      .replace(/^\s*\|/, "")
+      .replace(/\|\s*$/, "")
+      .split("|")
+      .map((cell) => cell.trim());
+  }
+  for (const separator of ["\t", ";", ","]) {
+    const cells = line.split(separator);
+    // A decimal comma would give more cells, so the count has to match.
+    if (cells.length === columnCount) return cells.map((cell) => cell.trim());
+  }
+  return [line.trim()];
+}
+
+/** The columns of a header line, or null when the line is not a header. */
+function readHeader(cells: readonly string[]): (Column | null)[] | null {
+  const columns = cells.map((cell) => HEADER_NAMES.get(foldText(cell.replace(/\*/g, ""))) ?? null);
+  return columns.includes("name") && columns.includes("kcal") ? columns : null;
+}
+
+/** Undefined when unknown, null when it cannot be read. */
+function readNumber(cell: string): number | undefined | null {
+  const text = cell.replace(/^[~≈<]\s*/, "");
+  if (["", "?", "-", "–", "—"].includes(text) || /^(n\/a|null|unknown)$/i.test(text)) {
+    return undefined;
+  }
+  const match = /^(\d+(?:[.,]\d+)?)\s*(?:kcal|g|mg|iu)?$/i.exec(text);
+  return match?.[1] ? Number(match[1].replace(",", ".")) : null;
+}
+
+function readCategory(cell: string): FoodCategory {
+  const folded = foldText(cell);
+  return (
+    FOOD_CATEGORY_KEYS.find((key) => key === folded || foldText(FOOD_CATEGORIES[key]) === folded) ??
+    "other"
+  );
+}
+
+/** Calories that differ a lot from 4 × protein + 4 × carbs + 9 × fat are often a wrong unit. */
+function checkCalories({ kcal, protein, carbs, fat }: Nutrients): string | null {
+  if (kcal === undefined || protein === undefined || carbs === undefined || fat === undefined) {
+    return null;
+  }
+  const expected = 4 * protein + 4 * carbs + 9 * fat;
+  if (Math.abs(kcal - expected) <= Math.max(15, expected * 0.2)) return null;
+  return `Calo ${Math.round(kcal)} lệch so với ${Math.round(expected)} tính từ đạm, carbs và béo`;
+}
+
+/** Reads the answer of the AI: a table with `|`, with or without a header and code fences. */
+export function parsePastedFoods(text: string): PasteResult {
+  const result: PasteResult = { foods: [], problems: [] };
+  let columns: readonly (Column | null)[] = COLUMNS;
+
+  text.split(/\r?\n/).forEach((raw, index) => {
+    const line = raw.trim();
+    const isRule = /^[|\s:-]+$/.test(line);
+    if (line === "" || line.startsWith("```") || isRule) return;
+
+    const cells = splitLine(line, columns.length);
+    const header = readHeader(cells);
+    if (header) {
+      columns = header;
+      return;
+    }
+    // Sentences around the table.
+    if (cells.length === 1) return;
+    const problem = (message: string) => result.problems.push({ line: index + 1, message });
+    if (cells.length !== columns.length) {
+      problem(`Có ${cells.length} cột, cần ${columns.length} cột`);
+      return;
+    }
+
+    const read = (column: Column) => cells[columns.indexOf(column)] ?? "";
+    const nutrients: Nutrients = {};
+    const unread: string[] = [];
+    for (const key of NUTRIENT_KEYS) {
+      const value = readNumber(read(key));
+      if (value === null) unread.push(NUTRIENTS[key].label);
+      else if (value !== undefined) nutrients[key] = value;
+    }
+    const parsed = FoodFieldsSchema.safeParse({
+      name: read("name").replace(/\*/g, ""),
+      category: readCategory(read("category")),
+      unit: read("unit") || "lạng",
+      nutrients,
+      isAnimal: /^(1|có|co|x|true|yes)$/i.test(read("animal")),
+      price: null,
+      dailyMax: null,
+    });
+    if (!parsed.success) {
+      problem("Tên, đơn vị hoặc chỉ số không hợp lệ");
+      return;
+    }
+    const calories = checkCalories(nutrients);
+    result.foods.push({
+      fields: parsed.data,
+      warnings: [
+        ...(unread.length > 0 ? [`Không đọc được: ${unread.join(", ")}`] : []),
+        ...(nutrients.kcal === undefined ? ["Chưa có calo"] : []),
+        ...(calories ? [calories] : []),
+      ],
+    });
+  });
+  return result;
+}

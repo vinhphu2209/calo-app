@@ -1,0 +1,75 @@
+import { type Page, test as base } from "@playwright/test";
+
+import {
+  createTestUser,
+  deleteTestUser,
+  readLocalSupabase,
+  signInTestUser,
+  type TestUser,
+} from "../support/local-supabase";
+import { FOODS } from "../support/seed-foods";
+
+/** `signedInPage`: a page of a new user with a few foods, on the Today screen. */
+export const test = base.extend<{ user: TestUser; signedInPage: Page }>({
+  user: async ({}, use) => {
+    const local = readLocalSupabase();
+    const user = await createTestUser(local);
+    const client = await signInTestUser(local, user);
+    const { error } = await client.from("foods").insert(
+      FOODS.map(({ isAnimal, dailyMax, ...food }) => ({
+        ...food,
+        is_animal: isAnimal,
+        daily_max: dailyMax,
+      })),
+    );
+    if (error) throw error;
+    await use(user);
+    await deleteTestUser(local, user.id);
+  },
+  signedInPage: async ({ page, user }, use) => {
+    await page.goto("/");
+    await page.getByLabel("Email").fill(user.email);
+    await page.getByLabel("Mật khẩu").fill(user.password);
+    await page.getByRole("button", { name: "Đăng nhập" }).click();
+    await page.getByRole("button", { name: "Thêm món" }).waitFor();
+    await use(page);
+  },
+});
+
+export { expect } from "@playwright/test";
+
+const KEY_NAMES: Record<string, string> = {
+  "-": "Trừ",
+  "+": "Cộng",
+  "×": "Nhân",
+  "÷": "Chia",
+  ",": "Dấu phẩy",
+};
+
+/** Types on the calculator keypad, e.g. "2,65-1,2". */
+export async function typeQuantity(page: Page, text: string): Promise<void> {
+  const keypad = page.getByRole("group", { name: "Bàn phím số" });
+  for (const key of text) {
+    await keypad.getByRole("button", { name: KEY_NAMES[key] ?? key, exact: true }).click();
+  }
+}
+
+/** Opens the list, picks the food and saves the quantity. The list stays open. */
+export async function addFood(
+  page: Page,
+  food: string,
+  quantity: string,
+  as: "Đã ăn" | "Dự định",
+): Promise<void> {
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: food }).click();
+  await typeQuantity(page, quantity);
+  await dialog.getByRole("button", { name: as }).click();
+  await dialog.getByLabel("Tìm món").waitFor();
+}
+
+/** Closes the open drawer and waits until it is gone: it slides out for a moment. */
+export async function closeDrawer(page: Page): Promise<void> {
+  await page.keyboard.press("Escape");
+  await page.getByRole("dialog").waitFor({ state: "detached" });
+}

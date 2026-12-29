@@ -1,0 +1,241 @@
+"use client";
+
+import { ChevronLeft, Search } from "lucide-react";
+import Link from "next/link";
+import { type ReactElement, useState } from "react";
+
+import { Button } from "@/components/ui/button";
+import {
+  Drawer,
+  DrawerContent,
+  DrawerDescription,
+  DrawerHeader,
+  DrawerTitle,
+} from "@/components/ui/drawer";
+import { Input } from "@/components/ui/input";
+import {
+  type Food,
+  FOOD_CATEGORIES,
+  FOOD_CATEGORY_KEYS,
+  type FoodCategory,
+  type FoodUsage,
+  formatNumber,
+  formatQuantity,
+  searchFoods,
+} from "@/lib/domain";
+import { cn } from "@/lib/utils";
+
+import { CalculatorKeypad } from "./calculator-keypad";
+import { FoodFacts } from "./food-facts";
+import { QuantityDisplay } from "./quantity-display";
+import {
+  pressBackspace,
+  pressKey,
+  quantityInput,
+  readExpression,
+  readQuantity,
+} from "./quantity-input";
+
+export type NewPortion = {
+  foodId: string;
+  quantity: number;
+  expression: string | null;
+  isEaten: boolean;
+};
+
+export type AddFoodDrawerProps = {
+  isOpen: boolean;
+  foods: readonly Food[];
+  usage: Readonly<Record<string, FoodUsage>>;
+  /** Quantities that the day already has, by food id. */
+  quantities: Readonly<Record<string, number>>;
+  onAdd: (portion: NewPortion) => void;
+  onClose: () => void;
+};
+
+export function AddFoodDrawer({
+  isOpen,
+  foods,
+  usage,
+  quantities,
+  onAdd,
+  onClose,
+}: AddFoodDrawerProps): ReactElement {
+  const [selected, setSelected] = useState<Food | null>(null);
+  const [query, setQuery] = useState("");
+  const [category, setCategory] = useState<FoodCategory | null>(null);
+
+  const byUsage = foods
+    .filter((food) => !food.isArchived && (category === null || food.category === category))
+    .toSorted((a, b) => (usage[b.id]?.days ?? 0) - (usage[a.id]?.days ?? 0));
+  const found = searchFoods(byUsage, query);
+
+  function close(): void {
+    setSelected(null);
+    setQuery("");
+    setCategory(null);
+    onClose();
+  }
+
+  return (
+    <Drawer open={isOpen} onOpenChange={(open) => !open && close()} showSwipeHandle>
+      <DrawerContent className={selected ? undefined : "h-[calc(100dvh-6rem)]"}>
+        {selected ? (
+          <AddQuantity
+            key={selected.id}
+            food={selected}
+            suggested={usage[selected.id]?.lastQuantity ?? 1}
+            existing={quantities[selected.id] ?? 0}
+            onBack={() => setSelected(null)}
+            onAdd={(portion) => {
+              onAdd({ foodId: selected.id, ...portion });
+              // Back to the list: a day is usually filled in with several foods in a row.
+              setSelected(null);
+              setQuery("");
+            }}
+          />
+        ) : (
+          <>
+            <DrawerHeader>
+              <DrawerTitle className="text-lg">Thêm món</DrawerTitle>
+              <DrawerDescription className="sr-only">
+                Chọn món, rồi nhập khối lượng
+              </DrawerDescription>
+            </DrawerHeader>
+            <div className="flex flex-col gap-3 px-4 pt-3">
+              <div className="relative">
+                <Search
+                  aria-hidden
+                  className="absolute top-1/2 left-3 size-5 -translate-y-1/2 text-muted-foreground"
+                />
+                <Input
+                  type="search"
+                  aria-label="Tìm món"
+                  placeholder="Tìm món, không cần dấu"
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                  className="h-12 pl-10 text-base"
+                />
+              </div>
+              <div className="-mx-4 flex shrink-0 gap-2 overflow-x-auto px-4 pb-2">
+                {FOOD_CATEGORY_KEYS.map((key) => (
+                  <button
+                    key={key}
+                    type="button"
+                    aria-pressed={category === key}
+                    onClick={() => setCategory(category === key ? null : key)}
+                    className={cn(
+                      "h-9 shrink-0 rounded-full border px-3.5 text-sm",
+                      category === key && "border-primary bg-primary text-primary-foreground",
+                    )}
+                  >
+                    {FOOD_CATEGORIES[key]}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <ul className="flex-1 divide-y overflow-y-auto overscroll-contain border-t pb-6">
+              {found.map((food) => {
+                const existing = quantities[food.id];
+                return (
+                  <li key={food.id}>
+                    <button
+                      type="button"
+                      onClick={() => setSelected(food)}
+                      className="flex min-h-14 w-full items-center gap-3 px-4 py-2 text-left active:bg-muted"
+                    >
+                      <span className="min-w-0 flex-1 truncate text-base">{food.name}</span>
+                      {existing ? (
+                        <span className="text-sm font-medium text-emerald-700 tabular-nums dark:text-emerald-400">
+                          {formatQuantity(existing)} {food.unit}
+                        </span>
+                      ) : null}
+                      <span className="text-sm text-muted-foreground tabular-nums">
+                        {food.nutrients.kcal === undefined
+                          ? "?"
+                          : formatNumber(food.nutrients.kcal)}
+                        {" kcal/"}
+                        {food.unit}
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+              {found.length === 0 ? (
+                <li className="flex flex-col items-center gap-3 px-6 py-10 text-center text-muted-foreground">
+                  {foods.length === 0 ? "Bạn chưa có món nào." : "Không có món này."}
+                  <Link href="/foods/new" className="font-medium text-primary">
+                    Thêm món mới bằng AI
+                  </Link>
+                </li>
+              ) : null}
+            </ul>
+          </>
+        )}
+      </DrawerContent>
+    </Drawer>
+  );
+}
+
+type AddQuantityProps = {
+  food: Food;
+  suggested: number;
+  existing: number;
+  onBack: () => void;
+  onAdd: (portion: Omit<NewPortion, "foodId">) => void;
+};
+
+function AddQuantity({ food, suggested, existing, onBack, onAdd }: AddQuantityProps): ReactElement {
+  const [input, setInput] = useState(() => quantityInput(suggested));
+  const quantity = readQuantity(input);
+  const isValid = quantity !== null && quantity > 0;
+
+  function add(isEaten: boolean): void {
+    if (!isValid) return;
+    onAdd({ quantity, expression: readExpression(input), isEaten });
+  }
+
+  return (
+    <>
+      <DrawerHeader className="flex-row items-center gap-1 text-left">
+        <button
+          type="button"
+          aria-label="Quay lại danh sách"
+          onClick={onBack}
+          className="-ml-3 flex size-11 items-center justify-center rounded-lg active:bg-muted"
+        >
+          <ChevronLeft aria-hidden className="size-5" />
+        </button>
+        <DrawerTitle className="truncate text-lg">{food.name}</DrawerTitle>
+      </DrawerHeader>
+      <div className="flex flex-col gap-3 p-4">
+        <QuantityDisplay
+          label={
+            existing > 0 ? `Thêm vào ${formatQuantity(existing)} ${food.unit} đã có` : "Khối lượng"
+          }
+          unit={food.unit}
+          input={input}
+          isActive
+        />
+        <FoodFacts food={food} quantity={existing + Math.max(0, quantity ?? 0)} />
+        <CalculatorKeypad
+          onKey={(key) => setInput((current) => pressKey(current, key))}
+          onBackspace={() => setInput(pressBackspace)}
+        />
+        <div className="grid grid-cols-2 gap-2">
+          <Button
+            variant="outline"
+            className="h-12 text-base"
+            disabled={!isValid}
+            onClick={() => add(false)}
+          >
+            Dự định
+          </Button>
+          <Button className="h-12 text-base" disabled={!isValid} onClick={() => add(true)}>
+            Đã ăn
+          </Button>
+        </div>
+      </div>
+    </>
+  );
+}
