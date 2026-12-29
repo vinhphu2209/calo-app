@@ -22,7 +22,11 @@ Every object lives in the schema `calo`; nothing is created in `public`. Hosted 
 
 Development and CI use a local Supabase stack of their own, on ports 553xx.
 
+Tested on 2026-12-29: Supabase lets nobody grant rights on `auth.users`, so a restricted role cannot create the first tables. `scripts/hosted-setup.sh` therefore prints one SQL file that Phú runs once as `postgres`; it creates the tables and hands them over to `calo_owner`. From then on `scripts/migrate-hosted.sh` uses only that role.
+
 ## Consequences
+
+- A later table cannot have a foreign key to `auth.users`. Its rows are still protected by RLS.
 
 - `calo` has to be added to the exposed schemas of each hosted project once.
 - `supabase db push` must never be used against a hosted project from this repository.

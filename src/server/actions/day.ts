@@ -15,14 +15,19 @@ import {
 
 import { fail, toErrorCode, toResult } from "../errors";
 import { runAction } from "../run";
+import { getSession } from "../session";
 
 import "server-only";
 
 const toItems = (items: readonly PlannedItem[]) =>
   items.map(({ foodId, quantity }) => ({ food_id: foodId, quantity }));
 
-/** Replaces all portions of one food on one day; no portions means that it is removed. */
-export async function saveFoodDay(input: SaveFoodDayInput): Promise<ActionResult> {
+/**
+ * Replaces all portions of one food on one day; no portions means that it is removed.
+ * `userId` is who made the change: somebody else may have signed in before it was sent (ADR-0005).
+ */
+export async function saveFoodDay(input: SaveFoodDayInput, userId: string): Promise<ActionResult> {
+  if ((await getSession())?.userId !== userId) return fail("unauthenticated");
   return runAction(SaveFoodDaySchema, input, async (supabase, { day, foodId, portions }) => {
     const { error } = await supabase.rpc("fn_save_food_day", {
       p_day: day,

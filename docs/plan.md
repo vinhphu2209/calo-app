@@ -75,15 +75,15 @@ The app gives a prompt to copy. The answer has one line per food, values separat
 
 ## 4. Roadmap
 
-| ID | Work |
-| --- | --- |
-| P0-01 | Bootstrap: skeleton, CI, conventions |
-| P1-01 | Database schema with RLS |
-| P1-02 | Nutrition domain logic |
-| P1-03 | Today screen: log, tick, copy, templates |
-| P1-04 | Foods: list, edit, paste AI answers |
-| P1-05 | Goal, targets and weight |
-| P1-06 | Week view |
-| P1-07 | Backup export and import; move the sheet's data |
-| P2-01 | Offline logging |
-| P2-02 | Hosted environments in the shared Supabase projects, first release |
+| ID | Work | State |
+| --- | --- | --- |
+| P0-01 | Bootstrap: skeleton, CI, conventions | Done |
+| P1-01 | Database schema with RLS | Done |
+| P1-02 | Nutrition domain logic | Done |
+| P1-03 | Today screen: log, tick, copy, templates | Done |
+| P1-04 | Foods: list, edit, paste AI answers | Done |
+| P1-05 | Goal, targets and weight | Done |
+| P1-06 | Week view | Done |
+| P1-07 | Backup export and import; move the sheet's data | Done |
+| P2-01 | Offline logging | Done |
+| P2-02 | Hosted environments in the shared Supabase projects, first release | Done |
