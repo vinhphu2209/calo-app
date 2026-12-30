@@ -8,6 +8,20 @@ Format: [Keep a Changelog](https://keepachangelog.com). Versions: [SemVer](https
 
 - "Ăn ngoài" logs a meal that is eaten out straight to the day that is shown. A photo and a prompt go to any AI app through the share sheet, and the answer is pasted back; or only the name and calories are typed. A dish eaten once can stay out of the food list.
 
+## [0.3.0] - 2026-12-30
+
+### Added
+
+- A partly eaten food opens at the eaten amount, with one tap for half or all of what is left.
+- Offline: the days from a week ago to a week ahead can be opened. A day that the phone does not know says so.
+- Offline: a day can be filled in from the day before, the week before or a template. It is sent when the connection returns, and can be undone.
+- A template can be edited: its name, its quantities and its foods, with the calories and protein it adds up to.
+- The weight chart shows 30 days, 90 days or everything, with the average of 7 days as a line and each weighing as a dot. It tells the pace in kg per week once there is enough data.
+
+### Changed
+
+- Filling in a day and "all eaten" send one request instead of one per food.
+
 ## [0.2.0] - 2026-12-30
 
 ### Added
