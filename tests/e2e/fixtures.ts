@@ -64,6 +64,13 @@ export async function openGoal(page: Page): Promise<void> {
   await page.getByLabel("Năm sinh").waitFor();
 }
 
+/** The drawer grows and slides for a moment, and a tap on a moving row can miss it. */
+async function waitForDrawerAtRest(page: Page): Promise<void> {
+  await page.getByRole("dialog").evaluate(async (drawer) => {
+    await Promise.allSettled(drawer.getAnimations().map(({ finished }) => finished));
+  });
+}
+
 /** Opens the list, picks the food and saves the quantity. The list stays open. */
 export async function addFood(
   page: Page,
@@ -76,6 +83,7 @@ export async function addFood(
   await typeQuantity(page, quantity);
   await dialog.getByRole("button", { name: as }).click();
   await dialog.getByLabel("Tìm món").waitFor();
+  await waitForDrawerAtRest(page);
 }
 
 /** Closes the open drawer and waits until it is gone: it slides out for a moment. */

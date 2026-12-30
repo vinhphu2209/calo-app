@@ -33,6 +33,7 @@ test("a template is renamed and its foods are changed", async ({ signedInPage: p
   await expect(page.getByRole("link", { name: "Sửa mẫu Ngày tập" })).toHaveCount(0);
   await page.getByRole("link", { name: "Hôm nay", exact: true }).click();
   await page.getByRole("link", { name: "Ngày sau" }).click();
+  await expect(page.getByRole("heading", { name: "Ngày mai" })).toBeVisible();
   await page.getByRole("button", { name: /Ngày nghỉ/ }).click();
   await expect(page.getByTestId("kcal-total")).toHaveText("195");
 });
