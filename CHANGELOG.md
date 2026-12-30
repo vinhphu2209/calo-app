@@ -4,9 +4,15 @@ Format: [Keep a Changelog](https://keepachangelog.com). Versions: [SemVer](https
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-30
+
 ### Added
 
 - "Ăn ngoài" logs a meal that is eaten out straight to the day that is shown. A photo and a prompt go to any AI app through the share sheet, and the answer is pasted back; or only the name and calories are typed. A dish eaten once can stay out of the food list.
+
+### Fixed
+
+- The "Thêm món" drawer is closed after coming back from a page that it links to.
 
 ## [0.3.0] - 2026-12-30
 
