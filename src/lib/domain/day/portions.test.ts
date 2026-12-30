@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   addPortion,
+  eatMore,
   editPortions,
   type Portion,
   type PortionEdit,
@@ -97,6 +98,12 @@ describe("editPortions", () => {
     expect(edit([ate(1)], { total: 0, eaten: 0.5, last: "eaten" })).toMatchObject({ total: 0.5 });
     expect(edit([ate(1)], { total: 0, eaten: 0.5, last: "total" })).toMatchObject({ total: 0 });
   });
+});
+
+it("eats a share of what is left", () => {
+  const sums = sumPortions([ate(0.62), plan(0.63)]);
+  expect(eatMore(sums, 0.5)).toEqual({ added: 0.315, eaten: 0.935 });
+  expect(eatMore(sums, 1)).toEqual({ added: 0.63, eaten: 1.25 });
 });
 
 it("adds to a food that the day already has", () => {

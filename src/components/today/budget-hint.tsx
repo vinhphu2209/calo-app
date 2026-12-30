@@ -2,6 +2,8 @@ import type { ReactElement } from "react";
 
 import { type Budget, type BudgetPart, formatNumber, formatQuantity } from "@/lib/domain";
 
+import { FillButton } from "./fill-button";
+
 export type BudgetHintProps = {
   budget: Budget;
   unit: string;
@@ -31,17 +33,12 @@ export function BudgetHint({ budget, unit, onFill }: BudgetHintProps): ReactElem
       {onFill && fills.length > 0 ? (
         <div className="flex gap-2">
           {fills.map(({ key, fill }) => (
-            <button
+            <FillButton
               key={key}
-              type="button"
+              label={fill}
+              amount={`${formatQuantity(budget[key].fill ?? 0)} ${unit}`}
               onClick={() => onFill(budget[key].fill ?? 0)}
-              className="min-h-11 flex-1 rounded-xl border px-2 text-sm active:bg-muted"
-            >
-              {fill}:{" "}
-              <span className="font-medium">
-                {formatQuantity(budget[key].fill ?? 0)} {unit}
-              </span>
-            </button>
+            />
           ))}
         </div>
       ) : null}

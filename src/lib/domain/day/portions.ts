@@ -84,6 +84,15 @@ export function setEaten(portions: readonly Portion[], eaten: number, now: strin
   return [...after, ...planned(sums.total - next)];
 }
 
+/** Eats a share of what is left, such as a half: how much that adds, and what is eaten then. */
+export function eatMore(
+  { eaten, left }: PortionSums,
+  share: number,
+): { added: number; eaten: number } {
+  const added = roundQuantity(left * share);
+  return { added, eaten: roundQuantity(eaten + added) };
+}
+
 export type PortionEdit = {
   /** Null while the user has not typed it. */
   total: number | null;
