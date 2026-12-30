@@ -1,10 +1,11 @@
 "use client";
 
-import { CloudOff, Copy, Plus } from "lucide-react";
+import { CheckCheck, CloudOff, Copy, Plus } from "lucide-react";
 import { type ReactElement, useOptimistic, useState, useTransition } from "react";
 import { toast } from "sonner";
 
 import { errorMessage } from "@/components/shared/error-message";
+import { dismissUndo, showUndo } from "@/components/shared/undo-toast";
 import { Button } from "@/components/ui/button";
 import { useCurrentDay } from "@/hooks/use-current-day";
 import { useNewestToday } from "@/hooks/use-newest-today";
@@ -13,8 +14,10 @@ import { useSendPending } from "@/hooks/use-send-pending";
 import {
   addPortion,
   eatenTimeOn,
+  type ErrorCode,
   type FillSource,
   type FoodPortions,
+  formatQuantity,
   type Portion,
   setEaten,
   sumDay,
@@ -92,6 +95,7 @@ function DayScreen({
   const [openDrawer, setOpenDrawer] = useState<"add" | "actions" | null>(null);
 
   const lines = toLines(portions, foods);
+  const notEaten = lines.filter(({ sums }) => sums.left > 0);
   const totals = sumDay(toCounted(lines));
   const quantities = Object.fromEntries(lines.map(({ food, sums }) => [food.id, sums.total]));
 
@@ -106,20 +110,48 @@ function DayScreen({
     });
   }
 
-  function save(foodId: string, next: Portion[]): void {
+  /** With a message, the change can be undone. */
+  function save(changes: Readonly<Record<string, Portion[]>>, message?: string): void {
+    const before = Object.fromEntries(
+      Object.keys(changes).map((foodId) => [foodId, [...(portions[foodId] ?? [])]]),
+    );
+    if (message === undefined) dismissUndo();
+    else showUndo(message, () => save(before));
     run(async () => {
-      showPortions({ [foodId]: next });
-      const result = await saveChange(userId, { day, foodId, portions: next }, saveFoodDay);
-      setIsSignedOut(result === "unauthenticated");
-      if (result !== "sent" && result !== "waiting" && result !== "unauthenticated") {
-        toast.error(errorMessage(result));
-      }
+      showPortions(changes);
+      const results = await Promise.all(
+        Object.entries(changes).map(([foodId, next]) =>
+          saveChange(userId, { day, foodId, portions: next }, saveFoodDay),
+        ),
+      );
+      setIsSignedOut(results.includes("unauthenticated"));
+      const refused = results.find(
+        (result): result is ErrorCode =>
+          result !== "sent" && result !== "waiting" && result !== "unauthenticated",
+      );
+      if (refused) toast.error(errorMessage(refused));
     });
   }
 
-  function add({ foodId, quantity, expression, isEaten }: NewPortion): void {
+  function add({ foodId, quantity, expression, isEaten }: NewPortion, message?: string): void {
     const eatenAt = isEaten ? eatenTimeOn(day, new Date()) : null;
-    save(foodId, addPortion(portions[foodId] ?? [], { quantity, expression, eatenAt }));
+    const next = addPortion(portions[foodId] ?? [], { quantity, expression, eatenAt });
+    save({ [foodId]: next }, message);
+  }
+
+  function quickAdd(portion: NewPortion): void {
+    const food = foods.find(({ id }) => id === portion.foodId);
+    if (!food) return;
+    add(portion, `Đã thêm ${food.name} ${formatQuantity(portion.quantity)} ${food.unit}`);
+  }
+
+  function eatAll(): void {
+    const now = eatenTimeOn(day, new Date());
+    const changes = notEaten.map((line) => [
+      line.food.id,
+      setEaten(line.portions, line.sums.total, now),
+    ]);
+    save(Object.fromEntries(changes), `Đã đánh dấu ăn hết ${notEaten.length} món`);
   }
 
   function fill(source: FillSource): void {
@@ -183,7 +215,17 @@ function DayScreen({
       ) : (
         <section aria-label="Các món trong ngày">
           <div className="flex items-center justify-between pl-1">
-            <h2 className="text-sm font-medium text-muted-foreground">{lines.length} món</h2>
+            <h2 className="flex-1 text-sm font-medium text-muted-foreground">{lines.length} món</h2>
+            {day <= today && notEaten.length > 0 ? (
+              <button
+                type="button"
+                onClick={eatAll}
+                className="mr-3 flex min-h-11 items-center gap-1.5 px-1 text-sm font-medium text-primary"
+              >
+                <CheckCheck aria-hidden className="size-4" />
+                Đã ăn hết
+              </button>
+            ) : null}
             <button
               type="button"
               onClick={() => setOpenDrawer("actions")}
@@ -200,14 +242,13 @@ function DayScreen({
                 line={line}
                 onOpen={() => setOpenFoodId(line.food.id)}
                 onToggleEaten={() =>
-                  save(
-                    line.food.id,
-                    setEaten(
+                  save({
+                    [line.food.id]: setEaten(
                       line.portions,
                       line.sums.left === 0 ? 0 : line.sums.total,
                       eatenTimeOn(day, new Date()),
                     ),
-                  )
+                  })
                 }
               />
             ))}
@@ -230,13 +271,22 @@ function DayScreen({
         foods={foods}
         usage={usage}
         quantities={quantities}
-        onAdd={add}
+        totals={totals}
+        targets={targets}
+        isEatenAtFirst={day <= today}
+        onAdd={(portion) => add(portion)}
+        onQuickAdd={quickAdd}
         onClose={() => setOpenDrawer(null)}
       />
       <EditLineDrawer
         line={lines.find(({ food }) => food.id === openFoodId) ?? null}
+        totals={totals}
+        targets={targets}
         getEatenTime={() => eatenTimeOn(day, new Date())}
-        onSave={save}
+        onSave={(foodId, next) => {
+          const name = foods.find(({ id }) => id === foodId)?.name ?? "món";
+          save({ [foodId]: next }, next.length === 0 ? `Đã xóa ${name}` : undefined);
+        }}
         onClose={() => setOpenFoodId(null)}
       />
       <DayActionsDrawer

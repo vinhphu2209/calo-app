@@ -42,7 +42,8 @@ test("a food is corrected, and one in use can be hidden but not deleted", async 
   await expect(page.getByRole("link", { name: /Cơm trắng/ })).toContainText("126 kcal");
 
   await page.getByRole("link", { name: /Cơm trắng/ }).click();
-  await page.getByRole("button", { name: "Xóa" }).click();
+  await page.getByRole("button", { name: "Xóa", exact: true }).click();
+  await page.getByRole("button", { name: "Xóa hẳn" }).click();
   await expect(page.getByText(/không xóa được/)).toBeVisible();
   await page.getByRole("button", { name: "Ẩn món" }).click();
   await expect(page.getByRole("region", { name: "Đã ẩn" })).toContainText("Cơm trắng");

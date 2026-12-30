@@ -62,7 +62,7 @@ export async function addFood(
   as: "Đã ăn" | "Dự định",
 ): Promise<void> {
   const dialog = page.getByRole("dialog");
-  await dialog.getByRole("button", { name: food }).click();
+  await dialog.getByRole("button", { name: new RegExp(`^${food}`) }).click();
   await typeQuantity(page, quantity);
   await dialog.getByRole("button", { name: as }).click();
   await dialog.getByLabel("Tìm món").waitFor();

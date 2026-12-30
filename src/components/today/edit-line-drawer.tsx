@@ -4,8 +4,18 @@ import { type ReactElement, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from "@/components/ui/drawer";
-import { type DayLine, editPortions, type Portion, roundQuantity, sumPortions } from "@/lib/domain";
+import {
+  budgetOf,
+  type DayLine,
+  type DayTotals,
+  editPortions,
+  type Portion,
+  roundQuantity,
+  sumPortions,
+  type Targets,
+} from "@/lib/domain";
 
+import { BudgetHint } from "./budget-hint";
 import { CalculatorKeypad } from "./calculator-keypad";
 import { FoodFacts } from "./food-facts";
 import { QuantityDisplay } from "./quantity-display";
@@ -21,6 +31,8 @@ import {
 
 export type EditLineDrawerProps = {
   line: DayLine | null;
+  totals: DayTotals;
+  targets: Targets | null;
   /** The time to store for what is eaten. */
   getEatenTime: () => string;
   onSave: (foodId: string, portions: Portion[]) => void;
@@ -29,6 +41,8 @@ export type EditLineDrawerProps = {
 
 export function EditLineDrawer({
   line,
+  totals,
+  targets,
   getEatenTime,
   onSave,
   onClose,
@@ -40,6 +54,8 @@ export function EditLineDrawer({
           <EditLineForm
             key={line.food.id}
             line={line}
+            totals={totals}
+            targets={targets}
             getEatenTime={getEatenTime}
             onSave={(portions) => {
               onSave(line.food.id, portions);
@@ -54,13 +70,21 @@ export function EditLineDrawer({
 
 type EditLineFormProps = {
   line: DayLine;
+  totals: DayTotals;
+  targets: Targets | null;
   getEatenTime: () => string;
   onSave: (portions: Portion[]) => void;
 };
 
 type Field = "total" | "eaten";
 
-function EditLineForm({ line, getEatenTime, onSave }: EditLineFormProps): ReactElement {
+function EditLineForm({
+  line,
+  totals,
+  targets,
+  getEatenTime,
+  onSave,
+}: EditLineFormProps): ReactElement {
   const { food, portions, sums } = line;
   const [field, setField] = useState<Field>("total");
   const [typed, setTyped] = useState<Partial<Record<Field, QuantityInput>>>({});
@@ -117,6 +141,16 @@ function EditLineForm({ line, getEatenTime, onSave }: EditLineFormProps): ReactE
           />
         </div>
         <FoodFacts food={food} quantity={result?.total ?? 0} />
+        {targets ? (
+          <BudgetHint
+            budget={budgetOf(totals, targets, food, {
+              current: sums.total,
+              next: (result ?? sums).total,
+            })}
+            unit={food.unit}
+            onFill={field === "total" ? (fill) => change(() => quantityInput(fill)) : undefined}
+          />
+        ) : null}
         <CalculatorKeypad
           onKey={(key) => change((input) => pressKey(input, key))}
           onBackspace={() => change(pressBackspace)}
