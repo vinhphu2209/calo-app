@@ -267,6 +267,7 @@ function DayScreen({
 
       <AddFoodDrawer
         isOpen={openDrawer === "add"}
+        day={day}
         foods={foods}
         usage={usage}
         quantities={quantities}

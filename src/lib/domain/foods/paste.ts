@@ -30,6 +30,21 @@ const HEADERS: Record<Column, string> = {
   ) as Record<NutrientKey, string>),
 };
 
+/** How the AI has to answer, so that the app can read it. `rules` are about the unit and amounts. */
+export function buildAnswerFormat(rules: readonly string[]): string[] {
+  return [
+    "Trả lời đúng một khối văn bản, không giải thích. Dòng đầu là tiêu đề dưới đây, sau đó mỗi món một dòng, các cột ngăn bởi dấu |:",
+    COLUMNS.map((column) => HEADERS[column]).join(" | "),
+    "",
+    "Quy tắc:",
+    `- Nhóm: một trong ${FOOD_CATEGORY_KEYS.map((key) => FOOD_CATEGORIES[key]).join(", ")}.`,
+    ...rules,
+    "- Đạm động vật: 1 nếu đạm chủ yếu từ động vật, 0 nếu không.",
+    "- Chỉ ghi số, dùng dấu chấm cho phần thập phân, không ghi đơn vị đo.",
+    `- Mỗi dòng đủ ${COLUMNS.length} cột.`,
+  ];
+}
+
 /** The text to give to any AI chat (ADR-0004). */
 export function buildFoodPrompt(foodNames = ""): string {
   const wanted = foodNames.trim() || "<ghi tên món ở đây, mỗi món một dòng>";
@@ -37,17 +52,11 @@ export function buildFoodPrompt(foodNames = ""): string {
     "Bạn là chuyên gia dinh dưỡng. Hãy cho biết thành phần dinh dưỡng của các món sau:",
     wanted,
     "",
-    "Trả lời đúng một khối văn bản, không giải thích. Dòng đầu là tiêu đề dưới đây, sau đó mỗi món một dòng, các cột ngăn bởi dấu |:",
-    COLUMNS.map((column) => HEADERS[column]).join(" | "),
-    "",
-    "Quy tắc:",
-    `- Nhóm: một trong ${FOOD_CATEGORY_KEYS.map((key) => FOOD_CATEGORIES[key]).join(", ")}.`,
-    '- Đơn vị: "lạng" nghĩa là 100 g phần ăn được. Món đóng gói hoặc đếm được thì ghi viên, gói, hộp, tô, cái…',
-    "- Mọi chỉ số tính cho 1 đơn vị đã ghi. Ghi rõ sống hoặc chín trong tên nếu có khác biệt.",
-    "- Đạm động vật: 1 nếu đạm chủ yếu từ động vật, 0 nếu không.",
-    "- Chỉ ghi số, dùng dấu chấm cho phần thập phân, không ghi đơn vị đo.",
-    "- Không biết chắc thì ghi ?, không ghi 0. Chỉ ghi 0 khi thật sự không có.",
-    `- Mỗi dòng đủ ${COLUMNS.length} cột.`,
+    ...buildAnswerFormat([
+      '- Đơn vị: "lạng" nghĩa là 100 g phần ăn được. Món đóng gói hoặc đếm được thì ghi viên, gói, hộp, tô, cái…',
+      "- Mọi chỉ số tính cho 1 đơn vị đã ghi. Ghi rõ sống hoặc chín trong tên nếu có khác biệt.",
+      "- Không biết chắc thì ghi ?, không ghi 0. Chỉ ghi 0 khi thật sự không có.",
+    ]),
   ].join("\n");
 }
 
@@ -158,7 +167,7 @@ function checkCalories({ kcal, protein, carbs, fat }: Nutrients): string | null 
 }
 
 /** Reads the answer of the AI: a table with `|`, with or without a header and code fences. */
-export function parsePastedFoods(text: string): PasteResult {
+export function parsePastedFoods(text: string, defaultUnit = "lạng"): PasteResult {
   const result: PasteResult = { foods: [], problems: [] };
   let columns: readonly (Column | null)[] = COLUMNS;
 
@@ -202,7 +211,7 @@ export function parsePastedFoods(text: string): PasteResult {
     const parsed = FoodFieldsSchema.safeParse({
       name: read("name").replace(/\*/g, ""),
       category: readCategory(read("category")),
-      unit: read("unit") || "lạng",
+      unit: read("unit") || defaultUnit,
       nutrients,
       isAnimal: /^(1|có|co|x|true|yes)$/i.test(read("animal")),
       price: null,
@@ -218,7 +227,7 @@ export function parsePastedFoods(text: string): PasteResult {
       warnings: [
         ...(unread.length > 0 ? [`Không đọc được: ${unread.join(", ")}`] : []),
         ...doubtful.map((text) => `Kiểm tra lại: ${text}`),
-        ...(read("unit") === "" ? ["Chưa có đơn vị, app lấy lạng"] : []),
+        ...(read("unit") === "" ? [`Chưa có đơn vị, app lấy ${defaultUnit}`] : []),
         ...(nutrients.kcal === undefined ? ["Chưa có calo"] : []),
         ...(calories ? [calories] : []),
       ],

@@ -16,7 +16,14 @@ import {
 } from "@/lib/domain";
 
 /** Copies the text for any AI chat (ADR-0004), and shows it for copying by hand. */
-export function CopyPrompt({ prompt }: { prompt: string }): ReactElement {
+export function CopyPrompt({
+  prompt,
+  isSecondary = false,
+}: {
+  prompt: string;
+  /** Next to a button that does more, such as sharing a photo as well. */
+  isSecondary?: boolean;
+}): ReactElement {
   async function copy(): Promise<void> {
     try {
       await navigator.clipboard.writeText(prompt);
@@ -28,7 +35,11 @@ export function CopyPrompt({ prompt }: { prompt: string }): ReactElement {
 
   return (
     <>
-      <Button className="h-12 text-base" onClick={copy}>
+      <Button
+        variant={isSecondary ? "outline" : "default"}
+        className="h-12 text-base"
+        onClick={copy}
+      >
         <ClipboardCopy aria-hidden className="size-5" />
         Chép prompt cho AI
       </Button>

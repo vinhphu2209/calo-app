@@ -1,13 +1,14 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { type FormEvent, type ReactElement, type ReactNode, useId, useState } from "react";
+import { type FormEvent, type ReactElement, type ReactNode, useState } from "react";
 import { toast } from "sonner";
 
 import { BackHeader } from "@/components/shared/back-header";
 import { errorMessage } from "@/components/shared/error-message";
 import { NumberField } from "@/components/shared/number-field";
 import { readNumberField, toNumberField } from "@/components/shared/number-text";
+import { Segments } from "@/components/shared/segments";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
@@ -30,7 +31,6 @@ import {
   type Targets,
   WeightSchema,
 } from "@/lib/domain";
-import { cn } from "@/lib/utils";
 import { saveGoal } from "@/server/actions/body";
 
 export type GoalScreenProps = {
@@ -270,46 +270,5 @@ function Section({ title, children }: { title: string; children: ReactNode }): R
       <h2 className="font-medium">{title}</h2>
       {children}
     </section>
-  );
-}
-
-type SegmentsProps<T extends string> = {
-  label: string;
-  options: readonly { key: T; label: string }[];
-  value: T;
-  onChange: (value: T) => void;
-};
-
-function Segments<T extends string>({
-  label,
-  options,
-  value,
-  onChange,
-}: SegmentsProps<T>): ReactElement {
-  const id = useId();
-  return (
-    <div className="flex flex-col gap-1.5">
-      <span id={id} className="text-sm font-medium">
-        {label}
-      </span>
-      <div role="group" aria-labelledby={id} className="flex gap-1 rounded-xl bg-muted p-1">
-        {options.map((option) => (
-          <button
-            key={option.key}
-            type="button"
-            aria-pressed={option.key === value}
-            onClick={() => onChange(option.key)}
-            className={cn(
-              "h-11 flex-1 rounded-lg text-sm",
-              option.key === value
-                ? "bg-background font-semibold shadow-sm"
-                : "text-muted-foreground",
-            )}
-          >
-            {option.label}
-          </button>
-        ))}
-      </div>
-    </div>
   );
 }

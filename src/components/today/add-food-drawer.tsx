@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronLeft, Plus, Search } from "lucide-react";
+import { ChevronLeft, Plus, Search, Store } from "lucide-react";
 import Link from "next/link";
 import { type ReactElement, useState } from "react";
 
@@ -15,6 +15,7 @@ import {
 import { Input } from "@/components/ui/input";
 import {
   budgetOf,
+  type DayKey,
   type DayTotals,
   type Food,
   FOOD_CATEGORIES,
@@ -50,6 +51,7 @@ export type NewPortion = {
 
 export type AddFoodDrawerProps = {
   isOpen: boolean;
+  day: DayKey;
   foods: readonly Food[];
   usage: Readonly<Record<string, FoodUsage>>;
   /** Quantities that the day already has, by food id. */
@@ -66,6 +68,7 @@ export type AddFoodDrawerProps = {
 
 export function AddFoodDrawer({
   isOpen,
+  day,
   foods,
   usage,
   quantities,
@@ -116,8 +119,17 @@ export function AddFoodDrawer({
           />
         ) : (
           <>
-            <DrawerHeader>
+            <DrawerHeader className="relative">
               <DrawerTitle className="text-lg">Thêm món</DrawerTitle>
+              <Link
+                href={`/eat-out?day=${day}`}
+                // Next keeps this page in memory, so the list would still be open after coming back.
+                onClick={close}
+                className="absolute right-4 -bottom-2 flex h-11 items-center gap-1.5 rounded-xl bg-primary/10 px-3 text-sm font-medium text-primary active:bg-primary/20"
+              >
+                <Store aria-hidden className="size-4" />
+                Ăn ngoài
+              </Link>
               <DrawerDescription className="sr-only">
                 Chọn món, rồi nhập khối lượng
               </DrawerDescription>
@@ -229,7 +241,7 @@ export function AddFoodDrawer({
               {found.length === 0 ? (
                 <li className="flex flex-col items-center gap-3 px-6 py-10 text-center text-muted-foreground">
                   {foods.length === 0 ? "Bạn chưa có món nào." : "Không có món này."}
-                  <Link href="/foods/new" className="font-medium text-primary">
+                  <Link href="/foods/new" onClick={close} className="font-medium text-primary">
                     Thêm món mới bằng AI
                   </Link>
                 </li>
