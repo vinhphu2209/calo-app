@@ -1,13 +1,9 @@
-import { addFood, closeDrawer, expect, test, typeQuantity } from "./fixtures";
+import { addFood, closeDrawer, expect, openGoal, test, typeQuantity } from "./fixtures";
 
 test("the goal screen does not bring back an older weight", async ({ signedInPage: page }) => {
   const nav = page.getByRole("navigation", { name: "Điều hướng chính" });
-  const openGoal = async () => {
-    await nav.getByRole("link", { name: "Thêm" }).click();
-    await page.getByRole("link", { name: /Mục tiêu/ }).click();
-  };
   const kg = page.getByLabel("Nặng (kg)", { exact: true });
-  await openGoal();
+  await openGoal(page);
   await page.getByLabel("Năm sinh").fill("1996");
   await page.getByLabel("Cao").fill("175");
   await kg.fill("70");
@@ -19,7 +15,7 @@ test("the goal screen does not bring back an older weight", async ({ signedInPag
   await page.getByRole("button", { name: "Lưu", exact: true }).click();
   await expect(page.getByText("68,5 kg")).toBeVisible();
 
-  await openGoal();
+  await openGoal(page);
   await expect(kg).toHaveValue("68,5");
   // An empty percentage is not used when maintaining.
   await page.getByLabel(/Ăn ít hơn/).fill("");

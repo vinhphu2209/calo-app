@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 
-import { addFood, closeDrawer, expect, test, typeQuantity } from "./fixtures";
+import { addFood, closeDrawer, expect, openGoal, test, typeQuantity } from "./fixtures";
 
 const total = (page: Page) => page.getByTestId("kcal-total");
 
@@ -58,7 +58,7 @@ test("everything is marked as eaten at once, and a removed food comes back", asy
 test("the keypad tells what is left and fills in what reaches the goal", async ({
   signedInPage: page,
 }) => {
-  await page.goto("/more/goal");
+  await openGoal(page);
   await page.getByLabel("Năm sinh").fill(String(new Date().getFullYear() - 30));
   await page.getByLabel("Cao").fill("175");
   await page.getByLabel("Nặng (kg)", { exact: true }).fill("70");
