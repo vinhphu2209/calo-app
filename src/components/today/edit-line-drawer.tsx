@@ -8,7 +8,9 @@ import {
   budgetOf,
   type DayLine,
   type DayTotals,
+  eatMore,
   editPortions,
+  formatQuantity,
   type Portion,
   roundQuantity,
   sumPortions,
@@ -17,6 +19,7 @@ import {
 
 import { BudgetHint } from "./budget-hint";
 import { CalculatorKeypad } from "./calculator-keypad";
+import { FillButton } from "./fill-button";
 import { FoodFacts } from "./food-facts";
 import { QuantityDisplay } from "./quantity-display";
 import {
@@ -78,6 +81,11 @@ type EditLineFormProps = {
 
 type Field = "total" | "eaten";
 
+const SHARES = [
+  { share: 0.5, label: "Nửa còn lại" },
+  { share: 1, label: "Hết còn lại" },
+];
+
 function EditLineForm({
   line,
   totals,
@@ -86,7 +94,8 @@ function EditLineForm({
   onSave,
 }: EditLineFormProps): ReactElement {
   const { food, portions, sums } = line;
-  const [field, setField] = useState<Field>("total");
+  // A food that is partly eaten is opened to log the next part.
+  const [field, setField] = useState<Field>(sums.eaten > 0 && sums.left > 0 ? "eaten" : "total");
   const [typed, setTyped] = useState<Partial<Record<Field, QuantityInput>>>({});
   const [last, setLast] = useState<Field>("total");
 
@@ -150,6 +159,21 @@ function EditLineForm({
             unit={food.unit}
             onFill={field === "total" ? (fill) => change(() => quantityInput(fill)) : undefined}
           />
+        ) : null}
+        {field === "eaten" && result && result.left > 0 ? (
+          <div className="flex gap-2">
+            {SHARES.map(({ share, label }) => {
+              const more = eatMore(result, share);
+              return (
+                <FillButton
+                  key={share}
+                  label={label}
+                  amount={`+${formatQuantity(more.added)} ${food.unit}`}
+                  onClick={() => change(() => quantityInput(more.eaten))}
+                />
+              );
+            })}
+          </div>
         ) : null}
         <CalculatorKeypad
           onKey={(key) => change((input) => pressKey(input, key))}
