@@ -26,8 +26,8 @@ const page = (renderedAt: number, days: TodayData["days"], day = TODAY): TodayDa
   today: TODAY,
   foods: [{ id: CHICKEN, name: `Chicken ${renderedAt}` } as Food],
   usage: {},
-  targets: null,
-  sources: [],
+  targets: {},
+  templates: [],
   days,
 });
 const shown = (data: TodayData) => newestOf(data, readKnown(USER));
@@ -64,9 +64,9 @@ it("adds what another day's page said about that day only", () => {
   expect(shown(page(1, { [TOMORROW]: {} }, TOMORROW)).days).toEqual({ [TOMORROW]: eat(3) });
 });
 
-it("drops days that the kept page cannot open on", () => {
-  rememberPage(USER, page(1, { ["2026-12-20" as DayKey]: eat(1), [TODAY]: {} }));
-  expect(Object.keys(readKnown(USER)!.days)).toEqual([TODAY]);
+it("drops days that are too long ago to open or to copy", () => {
+  rememberPage(USER, page(1, { ["2026-12-21"]: eat(1), ["2026-12-22"]: eat(1), [TODAY]: {} }));
+  expect(Object.keys(readKnown(USER)!.days)).toEqual(["2026-12-22", TODAY]);
 });
 
 it("forgets everything when nobody is signed in", () => {

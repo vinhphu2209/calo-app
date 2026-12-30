@@ -89,7 +89,7 @@ export async function waitForKeptPage(page: Page): Promise<void> {
   await expect
     .poll(() =>
       page.evaluate(async () => {
-        const kept = await caches.match("/", { cacheName: "home-v1" });
+        const kept = await caches.match("/", { cacheName: "home-v2" });
         return kept !== undefined && navigator.serviceWorker.controller !== null;
       }),
     )

@@ -1,13 +1,16 @@
 import {
   addDays,
   type DayKey,
-  type FillSource,
   type Food,
   type FoodPortions,
   type FoodUsage,
   type SaveFoodDayInput,
   type Targets,
+  type Template,
 } from "@/lib/domain";
+
+/** The page of today has this many days before and after it, to open and to copy offline. */
+export const KNOWN_DAYS = 7;
 
 /** What the server gave the Today screen, for today or for another day. */
 export type TodayData = {
@@ -17,8 +20,9 @@ export type TodayData = {
   today: DayKey;
   foods: Food[];
   usage: Record<string, FoodUsage>;
-  targets: Targets | null;
-  sources: FillSource[];
+  /** By day, because the goal and the weight change. */
+  targets: Readonly<Record<string, Targets | null>>;
+  templates: Template[];
   days: Readonly<Record<string, FoodPortions>>;
 };
 
@@ -31,12 +35,12 @@ type Dated<T> = T & { at: number };
  */
 export type Known = {
   foods: Dated<{ list: Food[] }>;
-  page: Dated<Pick<TodayData, "today" | "usage" | "targets" | "sources">> | null;
+  page: Dated<Pick<TodayData, "today" | "usage" | "targets" | "templates">> | null;
   days: Record<string, Dated<{ portions: FoodPortions }>>;
 };
 
 /** Increased when the shape changes: what an earlier version stored is then ignored. */
-const PREFIX = "known-today:1:";
+const PREFIX = "known-today:2:";
 const ANY_VERSION = "known-today:";
 
 const listeners = new Set<() => void>();
@@ -58,6 +62,9 @@ export function readKnown(userId: string): Known | null {
 function write(userId: string, known: Known): void {
   memory.set(userId, known);
   try {
+    for (const key of Object.keys(localStorage)) {
+      if (key.startsWith(ANY_VERSION) && !key.startsWith(PREFIX)) localStorage.removeItem(key);
+    }
     localStorage.setItem(PREFIX + userId, JSON.stringify(known));
   } catch {
     // Full or not available. An older copy must not stay: it would hide newer data next time.
@@ -96,9 +103,8 @@ export function rememberPage(userId: string, data: TodayData): void {
   const hasNewPage = data.day === data.today && isNewer(known?.page);
   if (newDays.length === 0 && !hasNewFoods && !hasNewPage) return;
 
-  const { today, usage, targets, sources } = data;
-  // The kept page only opens on today or later. Yesterday stays for the hours around midnight.
-  const oldest = addDays(today, -1);
+  const { today, usage, targets, templates } = data;
+  const oldest = addDays(today, -KNOWN_DAYS);
   const days = Object.fromEntries(
     Object.entries({
       ...known?.days,
@@ -107,7 +113,7 @@ export function rememberPage(userId: string, data: TodayData): void {
   );
   write(userId, {
     foods: known && !hasNewFoods ? known.foods : { at, list: data.foods },
-    page: hasNewPage ? { at, today, usage, targets, sources } : (known?.page ?? null),
+    page: hasNewPage ? { at, today, usage, targets, templates } : (known?.page ?? null),
     days,
   });
 }
@@ -142,7 +148,7 @@ export function newestOf(data: TodayData, known: Known | null): TodayData {
       today: page.today,
       usage: page.usage,
       targets: page.targets,
-      sources: page.sources,
+      templates: page.templates,
     }),
     foods: isNewer(known.foods) ? known.foods.list : data.foods,
     days: {

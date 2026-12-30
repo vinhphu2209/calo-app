@@ -9,7 +9,7 @@ export function ForgetHome(): null {
   useEffect(() => {
     forgetKnown();
     // Same name as HOME_CACHE in public/sw.js. `caches` is missing on pages without https.
-    if ("caches" in window) caches.delete("home-v1").catch(() => undefined);
+    if ("caches" in window) caches.delete("home-v2").catch(() => undefined);
     // The worker may be about to keep the page again.
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.controller?.postMessage({ type: "forget-home" });

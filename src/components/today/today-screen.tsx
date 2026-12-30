@@ -8,26 +8,29 @@ import { errorMessage } from "@/components/shared/error-message";
 import { dismissUndo, showUndo } from "@/components/shared/undo-toast";
 import { Button } from "@/components/ui/button";
 import { useCurrentDay } from "@/hooks/use-current-day";
+import { useKeptDay } from "@/hooks/use-kept-day";
 import { useNewestToday } from "@/hooks/use-newest-today";
 import { usePendingDays } from "@/hooks/use-pending-days";
 import { useSendPending } from "@/hooks/use-send-pending";
 import {
   addPortion,
   eatenTimeOn,
-  type ErrorCode,
   type FillSource,
+  fillSources,
   type FoodPortions,
   formatQuantity,
+  planItems,
   type Portion,
   setEaten,
   sumDay,
+  type Targets,
   toCounted,
   toLines,
   toPlannedItems,
 } from "@/lib/domain";
 import type { TodayData } from "@/lib/offline/known-today";
-import { saveChange, withPending } from "@/lib/offline/pending-days";
-import { addPlanned, saveFoodDay, saveTemplate } from "@/server/actions/day";
+import { saveChanges, withPending } from "@/lib/offline/pending-days";
+import { saveFoodDays, saveTemplate } from "@/server/actions/day";
 
 import { AddFoodDrawer, type NewPortion } from "./add-food-drawer";
 import { DayActionsDrawer } from "./day-actions-drawer";
@@ -37,25 +40,26 @@ import { FillOptions } from "./fill-options";
 import { FoodLine } from "./food-line";
 import { SummaryCard } from "./summary-card";
 
-/** `days` has the portions of the day; for today also those of the next days, for offline use. */
+/** `days` also has other days: to copy from, and for today to open offline. */
 export type TodayScreenProps = TodayData & { userId: string };
 
 /** Picks the day to show: the page kept for offline use can be from an earlier day (ADR-0005). */
 export function TodayScreen({ userId, ...data }: TodayScreenProps): ReactElement {
-  const { days, ...props } = useNewestToday(userId, data);
+  const { days, targets, templates, ...props } = useNewestToday(userId, data);
   const today = useCurrentDay(props.today);
-  const isOld = props.day === props.today && today !== props.today;
-  const day = isOld ? today : props.day;
+  const keptDay = useKeptDay(data.renderedAt);
+  const day = keptDay ?? (props.day === props.today ? today : props.day);
   const portions = days[day];
   if (!portions) {
     return (
-      <p data-today className="px-6 py-20 text-center text-muted-foreground">
-        Dữ liệu trên máy đã quá cũ. App sẽ tự tải lại khi có mạng.
-      </p>
+      <div data-today className="px-4 pt-2">
+        <DayHeader day={day} today={today} />
+        <p className="px-2 py-20 text-center text-muted-foreground">
+          Máy chưa có dữ liệu của ngày này. App sẽ tự tải khi có mạng.
+        </p>
+      </div>
     );
   }
-  // "The day before" and "last week" were looked up for the earlier day.
-  const sources = isOld ? props.sources.filter(({ kind }) => kind === "template") : props.sources;
   return (
     <DayScreen
       key={day}
@@ -64,12 +68,17 @@ export function TodayScreen({ userId, ...data }: TodayScreenProps): ReactElement
       day={day}
       today={today}
       portions={portions}
-      sources={sources}
+      targets={targets[day] ?? targets[props.today] ?? null}
+      sources={fillSources({ day, days, foods: props.foods, templates })}
     />
   );
 }
 
-type DayScreenProps = Omit<TodayScreenProps, "days"> & { portions: FoodPortions };
+type DayScreenProps = Omit<TodayScreenProps, "days" | "targets" | "templates"> & {
+  portions: FoodPortions;
+  targets: Targets | null;
+  sources: FillSource[];
+};
 
 function DayScreen({
   userId,
@@ -119,16 +128,12 @@ function DayScreen({
     else showUndo(message, () => save(before));
     run(async () => {
       showPortions(changes);
-      const results = await Promise.all(
-        Object.entries(changes).map(([foodId, next]) =>
-          saveChange(userId, { day, foodId, portions: next }, saveFoodDay),
-        ),
+      const { refused, isSignedOut } = await saveChanges(
+        userId,
+        Object.entries(changes).map(([foodId, next]) => ({ day, foodId, portions: next })),
+        saveFoodDays,
       );
-      setIsSignedOut(results.includes("unauthenticated"));
-      const refused = results.find(
-        (result): result is ErrorCode =>
-          result !== "sent" && result !== "waiting" && result !== "unauthenticated",
-      );
+      setIsSignedOut(isSignedOut);
       if (refused) toast.error(errorMessage(refused));
     });
   }
@@ -155,17 +160,11 @@ function DayScreen({
   }
 
   function fill(source: FillSource): void {
-    run(async () => {
-      const result = await addPlanned({ day, items: source.items });
-      if (result.ok) {
-        toast.success(
-          result.data === 0 ? "Ngày này đã có đủ các món đó" : `Đã thêm ${result.data} món`,
-        );
-        setOpenDrawer(null);
-      } else {
-        toast.error(errorMessage(result.error.code));
-      }
-    });
+    const changes = planItems(portions, source.items);
+    const count = Object.keys(changes).length;
+    if (count === 0) toast.success("Ngày này đã có đủ các món đó");
+    else save(changes, `Đã thêm ${count} món`);
+    setOpenDrawer(null);
   }
 
   function storeTemplate(name: string): void {
@@ -210,7 +209,7 @@ function DayScreen({
           <h2 className="px-1 text-sm font-medium text-muted-foreground">
             Ngày này chưa có món. Lấy sẵn từ:
           </h2>
-          <FillOptions sources={sources} isPending={isPending} onFill={fill} />
+          <FillOptions sources={sources} onFill={fill} />
         </section>
       ) : (
         <section aria-label="Các món trong ngày">
@@ -292,7 +291,6 @@ function DayScreen({
       <DayActionsDrawer
         isOpen={openDrawer === "actions"}
         sources={sources}
-        isPending={isPending}
         onFill={fill}
         onSaveTemplate={storeTemplate}
         onClose={() => setOpenDrawer(null)}
