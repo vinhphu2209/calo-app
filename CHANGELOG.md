@@ -4,6 +4,8 @@ Format: [Keep a Changelog](https://keepachangelog.com). Versions: [SemVer](https
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-30
+
 ### Changed
 
 - Above the goal, a progress bar stands for the whole total, with a mark at the goal, and only the part above it is red. Eaten and planned calories are named under the bar, and planned food is "Dự kiến vượt" instead of "Vượt".
