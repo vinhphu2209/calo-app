@@ -98,13 +98,16 @@ function NutrientRow({
 }: NutrientRowProps): ReactElement {
   const isPartial = missing.length > 0;
   const status = isEstimate ? null : statusOf(total, range, isPartial);
+  // Planned food can still be changed, as on the summary card.
+  const isExpected =
+    status === "high" && eaten !== undefined && formatAmount(eaten) !== formatAmount(total);
   return (
     <li className="py-2.5">
       <div className="flex items-baseline gap-2">
         <span>{label}</span>
         {status ? (
           <span className={cn("text-xs font-medium", STATUS_TEXT[status].className)}>
-            {STATUS_TEXT[status].text}
+            {isExpected ? "Dự kiến vượt" : STATUS_TEXT[status].text}
           </span>
         ) : null}
         <span className="ml-auto tabular-nums">
