@@ -88,6 +88,7 @@ test("a photo goes to an AI app with the prompt, and the answer goes to the day"
   await expect(total(page)).toHaveText("500");
   await expect(page.getByRole("checkbox", { name: "Đã ăn Trà đá" })).toBeChecked();
   await page.getByRole("link", { name: "Ngày sau" }).click();
+  await expect(page.getByRole("heading", { name: "Ngày mai" })).toBeVisible();
   await page.getByRole("button", { name: "Thêm món" }).click();
   await expect(page.getByRole("button", { name: "Thêm nhanh Bún bò 1 tô" })).toBeVisible();
 });
