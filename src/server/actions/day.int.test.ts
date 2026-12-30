@@ -14,7 +14,7 @@ import { getPortions, getTemplates } from "../queries/days";
 import { getFoods } from "../queries/foods";
 import { getSession } from "../session";
 import { addPlanned, saveFoodDay, saveTemplate } from "./day";
-import { createFoods, deleteFood, setFoodArchived, updateFood } from "./foods";
+import { createFoods, deleteFood, fillNutrients, setFoodArchived, updateFood } from "./foods";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
 vi.mock("../session", () => ({ getSession: vi.fn() }));
@@ -106,4 +106,16 @@ describe("foods", () => {
     const foods = await getFoods(supabase);
     expect(foods.find((food) => food.id === rice)?.nutrients).toEqual({ kcal: 131 });
   });
+});
+
+it("fills in unknown nutrients and never changes a known one", async () => {
+  const nutrientsOf = async () =>
+    (await getFoods(supabase)).find(({ id }) => id === rice)!.nutrients;
+  const before = await nutrientsOf();
+  const items = [{ id: rice, nutrients: { kcal: (before.kcal ?? 0) + 99, fibre: 0.4 } }];
+  expect(await fillNutrients({ items })).toEqual({ ok: true, data: null });
+  expect(await nutrientsOf()).toEqual({ ...before, fibre: 0.4 });
+
+  const unknown = [{ id: crypto.randomUUID(), nutrients: { fibre: 1 } }];
+  expect(await fillNutrients({ items: unknown })).toMatchObject({ error: { code: "not_found" } });
 });

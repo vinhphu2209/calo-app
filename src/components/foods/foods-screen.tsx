@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronRight, Plus, Search } from "lucide-react";
+import { ChevronRight, Plus, Search, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { type ReactElement, useState } from "react";
 
@@ -12,6 +12,7 @@ import {
   FOOD_CATEGORY_KEYS,
   formatAmount,
   formatNumber,
+  missingNutrients,
   NUTRIENT_KEYS,
   searchFoods,
 } from "@/lib/domain";
@@ -21,6 +22,7 @@ export function FoodsScreen({ foods }: { foods: readonly Food[] }): ReactElement
   const [query, setQuery] = useState("");
   const found = searchFoods(foods, query);
   const shown = found.filter((food) => !food.isArchived);
+  const lacking = foods.filter((food) => !food.isArchived && missingNutrients(food).length > 0);
   const hidden = found.filter((food) => food.isArchived);
   return (
     <div className="flex flex-col gap-4 px-4 py-4">
@@ -45,6 +47,21 @@ export function FoodsScreen({ foods }: { foods: readonly Food[] }): ReactElement
           className="h-12 pl-10 text-base"
         />
       </div>
+      {lacking.length > 0 && query === "" ? (
+        <Link
+          href="/foods/fill"
+          className="flex min-h-14 items-center gap-3 rounded-2xl border bg-card px-4 py-2 active:bg-muted"
+        >
+          <Sparkles aria-hidden className="size-5 text-primary" />
+          <span className="min-w-0 flex-1">
+            <span className="block font-medium">Bổ sung chỉ số còn thiếu</span>
+            <span className="block text-sm text-muted-foreground">
+              {lacking.length} món chưa đủ, nhờ AI điền giúp
+            </span>
+          </span>
+          <ChevronRight aria-hidden className="size-4 text-muted-foreground" />
+        </Link>
+      ) : null}
       {FOOD_CATEGORY_KEYS.map((category) => (
         <FoodGroup
           key={category}
