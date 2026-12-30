@@ -3,17 +3,8 @@ import type { ReactElement } from "react";
 
 import { ServiceWorker } from "@/components/pwa/service-worker";
 import { TodayScreen } from "@/components/today/today-screen";
-import {
-  addDays,
-  countUsage,
-  dayKeyOf,
-  type FillSource,
-  portionsOfDay,
-  targetsOn,
-  toLines,
-  toPlannedItems,
-  weekdayName,
-} from "@/lib/domain";
+import { addDays, countUsage, dayKeyOf, portionsOfDay, targetsOn } from "@/lib/domain";
+import { KNOWN_DAYS } from "@/lib/offline/known-today";
 import { getBody } from "@/server/queries/body";
 import { getPortions, getTemplates } from "@/server/queries/days";
 import { getFoods } from "@/server/queries/foods";
@@ -24,8 +15,6 @@ export const metadata: Metadata = { title: "Hôm nay" };
 
 /** Days to look back for the foods used most. */
 const USAGE_DAYS = 30;
-/** Days that the page kept for offline use can be opened on later (ADR-0005). */
-const DAYS_AHEAD = 7;
 
 export default async function TodayPage({ searchParams }: PageProps<"/">): Promise<ReactElement> {
   const { supabase, userId } = await requireSession();
@@ -33,37 +22,18 @@ export default async function TodayPage({ searchParams }: PageProps<"/">): Promi
   // Before the data is read, so that it is never newer than the data.
   const now = new Date();
   const today = dayKeyOf(now);
-  const daysAhead = day === today ? DAYS_AHEAD : 0;
+  const around = day === today ? KNOWN_DAYS : 0;
   const [foods, portions, templates, body] = await Promise.all([
     getFoods(supabase),
-    getPortions(supabase, addDays(day, -USAGE_DAYS), addDays(day, daysAhead)),
+    getPortions(supabase, addDays(day, -USAGE_DAYS), addDays(day, around)),
     getTemplates(supabase),
     getBody(supabase),
   ]);
-
-  const itemsOf = (source: typeof day) =>
-    toPlannedItems(toLines(portionsOfDay(portions, source), foods));
-  const hidden = new Set(foods.filter((food) => food.isArchived).map((food) => food.id));
-  const sources: FillSource[] = [
-    {
-      key: "yesterday",
-      kind: "yesterday",
-      label: `Ngày trước (${weekdayName(addDays(day, -1))})`,
-      items: itemsOf(addDays(day, -1)),
-    },
-    {
-      key: "last-week",
-      kind: "last-week",
-      label: `${weekdayName(day)} tuần trước`,
-      items: itemsOf(addDays(day, -7)),
-    },
-    ...templates.map((template) => ({
-      key: template.id,
-      kind: "template" as const,
-      label: template.name,
-      items: template.items.filter((item) => !hidden.has(item.foodId)),
-    })),
-  ];
+  // Another day only needs what it can be filled in from.
+  const shown =
+    day === today
+      ? Array.from({ length: 2 * around + 1 }, (_, index) => addDays(day, index - around))
+      : [addDays(day, -7), addDays(day, -1), day];
 
   return (
     <>
@@ -74,15 +44,10 @@ export default async function TodayPage({ searchParams }: PageProps<"/">): Promi
         day={day}
         today={today}
         foods={foods}
-        days={Object.fromEntries(
-          Array.from({ length: daysAhead + 1 }, (_, index) => {
-            const key = addDays(day, index);
-            return [key, portionsOfDay(portions, key)];
-          }),
-        )}
+        days={Object.fromEntries(shown.map((key) => [key, portionsOfDay(portions, key)]))}
         usage={countUsage(portions.filter((portion) => portion.day <= day))}
-        targets={targetsOn(day, body)}
-        sources={sources}
+        targets={Object.fromEntries(shown.map((key) => [key, targetsOn(key, body)]))}
+        templates={templates}
       />
     </>
   );

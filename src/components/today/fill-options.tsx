@@ -5,7 +5,6 @@ import type { FillSource } from "@/lib/domain";
 
 export type FillOptionsProps = {
   sources: readonly FillSource[];
-  isPending: boolean;
   onFill: (source: FillSource) => void;
 };
 
@@ -16,7 +15,7 @@ const ICONS: Record<FillSource["kind"], LucideIcon> = {
 };
 
 /** Ways to fill in a day: earlier days and saved templates. */
-export function FillOptions({ sources, isPending, onFill }: FillOptionsProps): ReactElement {
+export function FillOptions({ sources, onFill }: FillOptionsProps): ReactElement {
   return (
     <ul className="divide-y rounded-2xl border">
       {sources.map((source) => {
@@ -25,7 +24,7 @@ export function FillOptions({ sources, isPending, onFill }: FillOptionsProps): R
           <li key={source.key}>
             <button
               type="button"
-              disabled={isPending || source.items.length === 0}
+              disabled={source.items.length === 0}
               onClick={() => onFill(source)}
               className="flex min-h-14 w-full items-center gap-3 px-4 py-2 text-left active:bg-muted disabled:opacity-50"
             >

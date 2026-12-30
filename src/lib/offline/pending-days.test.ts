@@ -3,7 +3,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ActionResult, DayKey, ErrorCode, SaveFoodDayInput } from "@/lib/domain";
 
 import { stubLocalStorage } from "../../../tests/support/local-storage";
-import { listPending, NONE, saveChange, sendPending, withPending } from "./pending-days";
+import {
+  listPending,
+  NONE,
+  type Outcome,
+  saveChanges,
+  sendPending,
+  withPending,
+} from "./pending-days";
 
 const USER = "11111111-1111-4111-8111-111111111111";
 const OTHER_USER = "22222222-2222-4222-8222-222222222222";
@@ -18,30 +25,36 @@ const change = (foodId: string, quantity: number, day = DAY): SaveFoodDayInput =
 });
 const ok: ActionResult = { ok: true, data: null };
 const error = (code: ErrorCode): ActionResult => ({ ok: false, error: { code } });
+const SENT: Outcome = { sent: 1, refused: null, isSignedOut: false };
+const WAITING: Outcome = { sent: 0, refused: null, isSignedOut: false };
 const offline = () => Promise.reject(new TypeError("Load failed"));
 
 beforeEach(stubLocalStorage);
 
-describe("saveChange", () => {
+describe("saveChanges", () => {
   it("forgets a change once it is sent or refused", async () => {
-    expect(await saveChange(USER, change(CHICKEN, 1), async () => ok)).toBe("sent");
-    expect(await saveChange(USER, change(RICE, 1), async () => error("not_found"))).toBe(
-      "not_found",
-    );
+    expect(await saveChanges(USER, [change(CHICKEN, 1)], async () => ok)).toEqual(SENT);
+    expect(await saveChanges(USER, [change(RICE, 1)], async () => error("not_found"))).toEqual({
+      ...WAITING,
+      refused: "not_found",
+    });
     expect(listPending(USER)).toBe(NONE);
   });
 
   it("keeps only the last state of a food while nobody answers", async () => {
-    await saveChange(USER, change(CHICKEN, 1), offline);
-    await saveChange(USER, change(CHICKEN, 2), async () => error("unexpected"));
-    await saveChange(USER, change(RICE, 5), offline);
+    await saveChanges(USER, [change(CHICKEN, 1)], offline);
+    await saveChanges(USER, [change(CHICKEN, 2)], async () => error("unexpected"));
+    await saveChanges(USER, [change(RICE, 5)], offline);
     expect(listPending(USER)).toEqual([change(CHICKEN, 2), change(RICE, 5)]);
     expect(listPending(OTHER_USER)).toBe(NONE);
   });
 
   it("does not keep what the server would refuse", async () => {
     const send = vi.fn(async () => ok);
-    expect(await saveChange(USER, change(CHICKEN, 20_000), send)).toBe("invalid_input");
+    expect(await saveChanges(USER, [change(CHICKEN, 20_000)], send)).toEqual({
+      ...WAITING,
+      refused: "invalid_input",
+    });
     expect(send).not.toHaveBeenCalled();
     expect(Object.keys(localStorage)).toEqual([]);
   });
@@ -49,33 +62,56 @@ describe("saveChange", () => {
   it("does not let an older state arrive after a newer one", async () => {
     const send = vi.fn(async () => ok);
     await Promise.all([
-      saveChange(USER, change(CHICKEN, 1), send),
-      saveChange(USER, change(CHICKEN, 2), send),
+      saveChanges(USER, [change(CHICKEN, 1)], send),
+      saveChanges(USER, [change(CHICKEN, 2)], send),
     ]);
-    expect(send.mock.lastCall).toEqual([change(CHICKEN, 2), USER]);
+    expect(send.mock.lastCall).toEqual([[change(CHICKEN, 2)], USER]);
     expect(listPending(USER)).toBe(NONE);
   });
 
   it("keeps a change that was made while the one before was on its way", async () => {
     let answer: (result: ActionResult) => void = () => undefined;
-    const first = saveChange(
+    const first = saveChanges(
       USER,
-      change(CHICKEN, 1),
+      [change(CHICKEN, 1)],
       () => new Promise<ActionResult>((resolve) => (answer = resolve)),
     );
     await vi.waitFor(() => expect(listPending(USER)).toHaveLength(1));
-    const second = saveChange(USER, change(CHICKEN, 2), offline);
+    const second = saveChanges(USER, [change(CHICKEN, 2)], offline);
     await Promise.resolve();
     answer(ok);
-    expect([await first, await second]).toEqual(["sent", "waiting"]);
+    expect([await first, await second]).toEqual([SENT, WAITING]);
     expect(listPending(USER)).toEqual([change(CHICKEN, 2)]);
+  });
+});
+
+describe("several changes", () => {
+  const both = [change(CHICKEN, 1), change(RICE, 5)];
+
+  it("go in one request", async () => {
+    const send = vi.fn(async () => ok);
+    expect(await saveChanges(USER, both, send)).toEqual({ ...SENT, sent: 2 });
+    expect(send.mock.calls).toEqual([[both, USER]]);
+    expect(listPending(USER)).toBe(NONE);
+  });
+
+  it("are sent one by one when one of them is refused", async () => {
+    const send = async (changes: readonly SaveFoodDayInput[]) =>
+      changes.some(({ foodId }) => foodId === CHICKEN) ? error("not_found") : ok;
+    expect(await saveChanges(USER, both, send)).toEqual({ ...SENT, refused: "not_found" });
+    expect(listPending(USER)).toBe(NONE);
+  });
+
+  it("all wait when nobody answers", async () => {
+    expect(await saveChanges(USER, both, offline)).toEqual(WAITING);
+    expect(listPending(USER)).toEqual(both);
   });
 });
 
 describe("sendPending", () => {
   it("sends what waits, and stops when there is no answer", async () => {
-    await saveChange(USER, change(CHICKEN, 1), offline);
-    await saveChange(USER, change(RICE, 5), offline);
+    await saveChanges(USER, [change(CHICKEN, 1)], offline);
+    await saveChanges(USER, [change(RICE, 5)], offline);
     const failing = vi.fn(offline);
     expect(await sendPending(USER, failing)).toEqual({
       sent: 0,
@@ -94,18 +130,21 @@ describe("sendPending", () => {
   it("does not send a change again that is on its way", async () => {
     let answer: (result: ActionResult) => void = () => undefined;
     const send = vi.fn(() => new Promise<ActionResult>((resolve) => (answer = resolve)));
-    const first = saveChange(USER, change(CHICKEN, 1), send);
+    const first = saveChanges(USER, [change(CHICKEN, 1)], send);
     await vi.waitFor(() => expect(send).toHaveBeenCalled());
     const again = sendPending(USER, send);
     answer(ok);
-    expect(await first).toBe("sent");
+    expect(await first).toEqual(SENT);
     expect(await again).toEqual({ sent: 0, refused: null, isSignedOut: false });
     expect(send).toHaveBeenCalledTimes(1);
   });
 
   it("tells that nobody is signed in, and keeps the change", async () => {
     const signedOut = async () => error("unauthenticated");
-    expect(await saveChange(USER, change(CHICKEN, 1), signedOut)).toBe("unauthenticated");
+    expect(await saveChanges(USER, [change(CHICKEN, 1)], signedOut)).toEqual({
+      ...WAITING,
+      isSignedOut: true,
+    });
     expect(await sendPending(USER, signedOut)).toMatchObject({ sent: 0, isSignedOut: true });
     expect(listPending(USER)).toEqual([change(CHICKEN, 1)]);
   });

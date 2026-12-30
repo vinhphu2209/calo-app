@@ -18,14 +18,12 @@ export const SaveFoodDaySchema = z.object({
 });
 export type SaveFoodDayInput = z.input<typeof SaveFoodDaySchema>;
 
+/** Changes in one request. */
+export const MAX_CHANGES = 50;
+export const SaveFoodDaysSchema = z.array(SaveFoodDaySchema).min(1).max(MAX_CHANGES);
+
 export const PlannedItemSchema = z.object({ foodId: z.uuid(), quantity: QuantitySchema });
 export type PlannedItem = z.infer<typeof PlannedItemSchema>;
-
-export const AddPlannedSchema = z.object({
-  day: DayKeySchema,
-  items: z.array(PlannedItemSchema).min(1).max(200),
-});
-export type AddPlannedInput = z.input<typeof AddPlannedSchema>;
 
 export const SaveTemplateSchema = z.object({
   name: z.string().trim().min(1).max(40),

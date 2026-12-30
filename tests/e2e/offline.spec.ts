@@ -44,7 +44,7 @@ test("opened offline on the next day, the plan for that day is there", async ({
   await expect
     .poll(() =>
       page.evaluate(async () =>
-        (await (await caches.match("/", { cacheName: "home-v1" }))?.text())?.includes(
+        (await (await caches.match("/", { cacheName: "home-v2" }))?.text())?.includes(
           '\\"quantity\\":5',
         ),
       ),
@@ -64,6 +64,6 @@ test("signing out deletes the kept page", async ({ signedInPage: page }) => {
   await page.getByRole("button", { name: "Đăng xuất" }).click();
   await expect(page).toHaveURL(/\/login$/);
   await expect
-    .poll(() => page.evaluate(async () => (await caches.keys()).includes("home-v1")))
+    .poll(() => page.evaluate(async () => (await caches.keys()).includes("home-v2")))
     .toBe(false);
 });

@@ -4,16 +4,14 @@ import { z } from "zod";
 
 import {
   type ActionResult,
-  type AddPlannedInput,
-  AddPlannedSchema,
   type PlannedItem,
   type SaveFoodDayInput,
-  SaveFoodDaySchema,
+  SaveFoodDaysSchema,
   type SaveTemplateInput,
   SaveTemplateSchema,
 } from "@/lib/domain";
 
-import { fail, toErrorCode, toResult } from "../errors";
+import { fail, toResult } from "../errors";
 import { runAction } from "../run";
 import { getSession } from "../session";
 
@@ -23,33 +21,30 @@ const toItems = (items: readonly PlannedItem[]) =>
   items.map(({ foodId, quantity }) => ({ food_id: foodId, quantity }));
 
 /**
- * Replaces all portions of one food on one day; no portions means that it is removed.
- * `userId` is who made the change: somebody else may have signed in before it was sent (ADR-0005).
+ * For each change, replaces all portions of one food on one day; no portions means that it is
+ * removed. `userId` is who made the changes: somebody else may have signed in before they were sent
+ * (ADR-0005). After an error some may be saved; sending them again does no harm.
  */
-export async function saveFoodDay(input: SaveFoodDayInput, userId: string): Promise<ActionResult> {
+export async function saveFoodDays(
+  changes: readonly SaveFoodDayInput[],
+  userId: string,
+): Promise<ActionResult> {
   if ((await getSession())?.userId !== userId) return fail("unauthenticated");
-  return runAction(SaveFoodDaySchema, input, async (supabase, { day, foodId, portions }) => {
-    const { error } = await supabase.rpc("fn_save_food_day", {
-      p_day: day,
-      p_food_id: foodId,
-      p_portions: portions.map(({ quantity, expression, eatenAt }) => ({
-        quantity,
-        expression,
-        eaten_at: eatenAt,
-      })),
-    });
-    return toResult(error);
-  });
-}
-
-/** Adds planned foods, skipping those that the day already has. Returns how many were added. */
-export async function addPlanned(input: AddPlannedInput): Promise<ActionResult<number>> {
-  return runAction(AddPlannedSchema, input, async (supabase, { day, items }) => {
-    const { data, error } = await supabase.rpc("fn_add_planned", {
-      p_day: day,
-      p_items: toItems(items),
-    });
-    return error ? fail(toErrorCode(error)) : { ok: true, data };
+  return runAction(SaveFoodDaysSchema, changes, async (supabase, parsed) => {
+    const results = await Promise.all(
+      parsed.map(({ day, foodId, portions }) =>
+        supabase.rpc("fn_save_food_day", {
+          p_day: day,
+          p_food_id: foodId,
+          p_portions: portions.map(({ quantity, expression, eatenAt }) => ({
+            quantity,
+            expression,
+            eaten_at: eatenAt,
+          })),
+        }),
+      ),
+    );
+    return toResult(results.find(({ error }) => error !== null)?.error ?? null);
   });
 }
 

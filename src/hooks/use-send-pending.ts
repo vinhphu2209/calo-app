@@ -5,7 +5,7 @@ import { toast } from "sonner";
 
 import { errorMessage } from "@/components/shared/error-message";
 import { sendPending } from "@/lib/offline/pending-days";
-import { saveFoodDay } from "@/server/actions/day";
+import { saveFoodDays } from "@/server/actions/day";
 
 import { usePendingDays } from "./use-pending-days";
 
@@ -26,7 +26,7 @@ export function useSendPending(
     if (document.visibilityState !== "visible" || !navigator.onLine) return;
     startTransition(async () => {
       keepShown();
-      const { sent, refused, isSignedOut } = await sendPending(userId, saveFoodDay);
+      const { sent, refused, isSignedOut } = await sendPending(userId, saveFoodDays);
       onAnswer(isSignedOut);
       if (sent > 0) toast.success(`Đã gửi ${sent} thay đổi đang chờ`);
       if (refused) toast.error(errorMessage(refused));

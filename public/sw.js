@@ -2,7 +2,8 @@
 // with the files that this page needs. Everything else goes to the network as if it did not exist.
 // Changes are not its business: they are kept and sent by src/lib/offline/pending-days.ts.
 
-const HOME_CACHE = "home-v1"; // Same name in src/components/pwa/forget-home.tsx.
+// Same name in src/components/pwa/forget-home.tsx. Version 2 can show other days than today.
+const HOME_CACHE = "home-v2";
 const FILES_CACHE = "files-v1";
 const HOME = "/";
 const OFFLINE_PAGE = "/offline.html";
@@ -21,19 +22,15 @@ self.addEventListener("install", (event) => {
 });
 
 self.addEventListener("activate", (event) => {
-  event.waitUntil(
-    caches
-      .keys()
-      .then((names) =>
-        Promise.all(
-          names
-            .filter((name) => name !== HOME_CACHE && name !== FILES_CACHE)
-            .map((name) => caches.delete(name)),
-        ),
-      )
-      .then(() => self.clients.claim()),
-  );
+  event.waitUntil(removeOldCaches().then(() => self.clients.claim()));
 });
+
+async function removeOldCaches() {
+  const old = (await caches.keys()).filter((name) => name !== HOME_CACHE && name !== FILES_CACHE);
+  await Promise.all(old.map((name) => caches.delete(name)));
+  // An earlier version had a page for offline use, so there must be one now too.
+  if (old.some((name) => name.startsWith("home-"))) await fetchHome().catch(() => undefined);
+}
 
 // The app opened without a page load that went through this worker, such as after signing in.
 self.addEventListener("message", (event) => {
@@ -60,26 +57,32 @@ async function forgetHome() {
 }
 
 async function keepHomeOf(userId) {
-  const before = signOuts;
   const kept = await findHome();
   // The page names its user, so the page of the user before is replaced.
   if (kept && (await kept.text()).includes(userId)) return;
+  await fetchHome();
+}
+
+async function fetchHome() {
+  const before = signOuts;
   const response = await fetch(HOME, { credentials: "same-origin" });
   if (!response.redirected) await keepHome(response, before);
 }
 
 async function openPage(event, url) {
-  // A page of another day is not kept, so the page of today must not answer for it.
-  const isHome = url.pathname === HOME && url.search === "";
+  // Only the page of today is kept. It has the days around it too, and reads the day in the address
+  // (use-kept-day.ts), so it can answer for another day.
+  const isHome = url.pathname === HOME;
+  const isToday = isHome && url.search === "";
   const before = signOuts;
   const network = fetch(event.request);
-  if (url.pathname === HOME) {
+  if (isHome) {
     event.waitUntil(
       network
         .then(async (response) => {
           // Signed out: the proxy sends the visitor to the login page.
           if (response.type === "opaqueredirect") await forgetHome();
-          else if (isHome) await keepHome(response.clone(), before);
+          else if (isToday) await keepHome(response.clone(), before);
         })
         .catch(() => undefined),
     );

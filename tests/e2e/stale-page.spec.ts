@@ -69,14 +69,15 @@ test("a page opened offline is loaded again when the connection returns", async 
   await expect(total(page)).toHaveText("320");
 });
 
-test("offline, another day is not answered with the page of today", async ({
-  signedInPage: page,
-  context,
-}) => {
+test("offline, another day is not shown as today", async ({ signedInPage: page, context }) => {
+  await log(page, "2");
+  await waitUntilSent(page);
+  await page.goto("/");
   await waitForKeptPage(page);
   await context.setOffline(true);
   await page.getByRole("link", { name: "Ngày trước" }).click();
-  await expect(page.getByRole("heading", { name: "Không có mạng" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Hôm qua" })).toBeVisible();
+  await expect(total(page)).toHaveText("0");
 });
 
 test("a change made after the session has ended asks to sign in, and is sent then", async ({
