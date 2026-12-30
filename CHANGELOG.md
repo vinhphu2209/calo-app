@@ -4,6 +4,20 @@ Format: [Keep a Changelog](https://keepachangelog.com). Versions: [SemVer](https
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-30
+
+### Added
+
+- One tap adds a food with its last quantity, as planned or as eaten.
+- While typing a quantity, the app shows what is left of calories and protein after this food, and offers the quantity that reaches the goal.
+- One button marks everything of the day as eaten.
+- Undo, for a one-tap add, a removed food, "all eaten", and a deleted weight or template.
+- Missing nutrients of existing foods can be filled in from the pasted answer of any AI chat. Known values never change; a food with very different calories is left out until it is chosen.
+
+### Changed
+
+- Deleting a food for good asks first, because it also leaves the templates.
+
 ## [0.1.2] - 2026-12-29
 
 ### Fixed
