@@ -15,6 +15,7 @@ import { getFoods } from "../queries/foods";
 import { getSession } from "../session";
 import { addPlanned, saveFoodDay, saveTemplate } from "./day";
 import { createFoods, deleteFood, fillNutrients, setFoodArchived, updateFood } from "./foods";
+import { updateTemplate } from "./templates";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
 vi.mock("../session", () => ({ getSession: vi.fn() }));
@@ -83,6 +84,31 @@ it("saves a template and replaces it under the same name", async () => {
   expect(await getTemplates(supabase)).toMatchObject([
     { name: "Ngày tập", items: [{ foodId: chicken, quantity: 2 }] },
   ]);
+});
+
+it("renames a template and replaces its foods, but not under a name that exists", async () => {
+  await saveTemplate({ name: "Ngày nghỉ", items: [{ foodId: rice, quantity: 1 }] });
+  const find = async (name: string) =>
+    (await getTemplates(supabase)).find((template) => template.name === name);
+  const { id } = (await find("Ngày nghỉ"))!;
+  const items = [
+    { foodId: rice, quantity: 3 },
+    { foodId: chicken, quantity: 1.5 },
+  ];
+  expect(await updateTemplate({ id, name: "Ngày tập", items })).toMatchObject({
+    error: { code: "name_taken" },
+  });
+  expect((await find("Ngày nghỉ"))?.items).toEqual([{ foodId: rice, quantity: 1 }]);
+  expect((await find("Ngày tập"))?.items).toEqual([{ foodId: chicken, quantity: 2 }]);
+
+  expect((await updateTemplate({ id, name: "Cuối tuần", items })).ok).toBe(true);
+  const renamed = await find("Cuối tuần");
+  expect(renamed?.id).toBe(id);
+  expect(renamed?.items).toHaveLength(2);
+  expect(await find("Ngày nghỉ")).toBeUndefined();
+  expect(await updateTemplate({ id: crypto.randomUUID(), name: "X", items })).toMatchObject({
+    error: { code: "not_found" },
+  });
 });
 
 describe("foods", () => {

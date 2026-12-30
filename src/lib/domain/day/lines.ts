@@ -43,6 +43,18 @@ export function toCounted(lines: readonly DayLine[]): CountedFood[] {
   }));
 }
 
+/** Foods of a template, to add up like a day on which nothing is eaten yet. */
+export function countItems(items: readonly PlannedItem[], foods: readonly Food[]): CountedFood[] {
+  return toCounted(
+    items.flatMap(({ foodId, quantity }) => {
+      const food = foods.find(({ id }) => id === foodId);
+      return food
+        ? [{ food, portions: [], sums: { total: quantity, eaten: 0, left: quantity } }]
+        : [];
+    }),
+  );
+}
+
 /** What to copy to another day. Hidden foods are left out. */
 export function toPlannedItems(lines: readonly DayLine[]): PlannedItem[] {
   return lines

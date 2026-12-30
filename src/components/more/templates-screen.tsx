@@ -1,6 +1,7 @@
 "use client";
 
-import { Trash2 } from "lucide-react";
+import { Pencil, Trash2 } from "lucide-react";
+import Link from "next/link";
 import type { ReactElement } from "react";
 
 import { BackHeader } from "@/components/shared/back-header";
@@ -36,9 +37,16 @@ export function TemplatesScreen({ templates, foods }: TemplatesScreenProps): Rea
       ) : (
         <ul className="divide-y rounded-2xl border bg-card">
           {templates.map((template) => (
-            <li key={template.id} className="flex items-start gap-3 py-3 pr-2 pl-4">
-              <div className="min-w-0 flex-1">
-                <h2 className="font-medium">{template.name}</h2>
+            <li key={template.id} className="flex items-center pr-2">
+              <Link
+                href={`/more/templates/${template.id}`}
+                aria-label={`Sửa mẫu ${template.name}`}
+                className="min-w-0 flex-1 rounded-2xl py-3 pr-2 pl-4 active:bg-muted"
+              >
+                <h2 className="flex items-center gap-2 font-medium">
+                  {template.name}
+                  <Pencil aria-hidden className="size-4 text-muted-foreground" />
+                </h2>
                 <p className="text-sm text-muted-foreground">
                   {template.items
                     .map(({ foodId, quantity }) => {
@@ -48,7 +56,7 @@ export function TemplatesScreen({ templates, foods }: TemplatesScreenProps): Rea
                     .filter((text) => text !== null)
                     .join(" · ")}
                 </p>
-              </div>
+              </Link>
               <Button
                 variant="ghost"
                 size="icon"
