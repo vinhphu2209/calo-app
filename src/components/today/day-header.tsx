@@ -2,6 +2,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import type { ReactElement } from "react";
 
+import { dayHref } from "@/components/shared/day-href";
 import { addDays, type DayKey, shortDate, weekdayName } from "@/lib/domain";
 
 export type DayHeaderProps = { day: DayKey; today: DayKey };
@@ -14,11 +15,10 @@ function titleOf(day: DayKey, today: DayKey): string {
 }
 
 export function DayHeader({ day, today }: DayHeaderProps): ReactElement {
-  const hrefOf = (key: DayKey) => (key === today ? "/" : `/?day=${key}`);
   const arrow = "flex size-11 items-center justify-center rounded-lg active:bg-muted";
   return (
     <header className="flex items-center">
-      <Link href={hrefOf(addDays(day, -1))} aria-label="Ngày trước" className={arrow}>
+      <Link href={dayHref(addDays(day, -1), today)} aria-label="Ngày trước" className={arrow}>
         <ChevronLeft aria-hidden className="size-5" />
       </Link>
       <div className="flex-1 text-center">
@@ -35,7 +35,7 @@ export function DayHeader({ day, today }: DayHeaderProps): ReactElement {
           )}
         </p>
       </div>
-      <Link href={hrefOf(addDays(day, 1))} aria-label="Ngày sau" className={arrow}>
+      <Link href={dayHref(addDays(day, 1), today)} aria-label="Ngày sau" className={arrow}>
         <ChevronRight aria-hidden className="size-5" />
       </Link>
     </header>

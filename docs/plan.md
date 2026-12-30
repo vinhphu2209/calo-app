@@ -63,11 +63,21 @@ Carbs (g)   = (Goal − 4 × protein − 9 × fat) / 4
 
 The app gives a prompt to copy. The answer has one line per food, values separated by `|`, `?` for unknown. The app reads it, shows a preview with warnings (such as calories that do not match the macros), and saves only after confirmation.
 
+### 2.5 Eating out
+
+Nobody weighs a meal that is eaten out, so it is an estimate of one portion per dish, added straight to the day that is shown.
+
+- **Photo and AI:** the photo and a prompt for whole portions go to an AI app through the share sheet of the phone. The app never uploads the photo. The answer is read as in 2.4.
+- **Quick entry:** name and calories; protein and price are optional. The rest is unknown.
+- A dish is hidden from the food list unless the user wants to use it again. It always stays in the diary.
+- A name that exists already gets the date, such as "Phở (30/12)".
+
 ## 3. Screens
 
 | # | Screen | Content |
 | --- | --- | --- |
 | S1 | **Today** `/` | Calories and macros against the goal, one line per food, add, tick as eaten, copy, all nutrients |
+| S1a | **Eating out** `/eat-out` | Photo and prompt for an AI, or quick entry, for the day that is shown |
 | S2 | **Week** `/week` | Nutrients × 7 days with the target colours, averages, foods × days |
 | S3 | **Foods** `/foods` | Search, edit, archive, add by pasting an AI answer |
 | S4 | **Weight** `/weight` | Log the weight, trend line, average calories next to it |
@@ -87,3 +97,4 @@ The app gives a prompt to copy. The answer has one line per food, values separat
 | P1-07 | Backup export and import; move the sheet's data | Done |
 | P2-01 | Offline logging | Done |
 | P2-02 | Hosted environments in the shared Supabase projects, first release | Done |
+| P2-03 | Log a meal that is eaten out | Done |
