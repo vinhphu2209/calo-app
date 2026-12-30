@@ -9,6 +9,7 @@ import { errorMessage } from "@/components/shared/error-message";
 import { NumberField } from "@/components/shared/number-field";
 import { readNumberField } from "@/components/shared/number-text";
 import { totalText } from "@/components/shared/total-text";
+import { dismissUndo, showUndo } from "@/components/shared/undo-toast";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -60,6 +61,7 @@ export function WeightScreen({
       toast.error(errorMessage("invalid_input"));
       return;
     }
+    dismissUndo();
     run(
       () => saveWeight(parsed.data),
       "Đã lưu cân nặng",
@@ -67,6 +69,17 @@ export function WeightScreen({
         setKg("");
         setChosen(null);
       },
+    );
+  }
+
+  function remove(weight: Weight): void {
+    run(
+      () => deleteWeight(weight.day),
+      null,
+      () =>
+        showUndo(`Đã xóa cân nặng ngày ${shortDate(weight.day)}`, () =>
+          run(() => saveWeight(weight), "Đã khôi phục"),
+        ),
     );
   }
 
@@ -149,7 +162,7 @@ export function WeightScreen({
                     className="size-11 text-muted-foreground"
                     aria-label={`Xóa cân nặng ngày ${shortDate(weight.day)}`}
                     disabled={isPending}
-                    onClick={() => run(() => deleteWeight(weight.day), "Đã xóa")}
+                    onClick={() => remove(weight)}
                   >
                     <Trash2 aria-hidden className="size-5" />
                   </Button>

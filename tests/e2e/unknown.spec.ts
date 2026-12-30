@@ -1,7 +1,7 @@
-import { addFood, closeDrawer, expect, test } from "./fixtures";
+import { addFood, closeDrawer, expect, openGoal, test } from "./fixtures";
 
 test("what is not known is not shown as a shortage", async ({ signedInPage: page }) => {
-  await page.goto("/more/goal");
+  await openGoal(page);
   await page.getByLabel("Năm sinh").fill("1996");
   await page.getByLabel("Cao").fill("175");
   await page.getByLabel("Nặng (kg)", { exact: true }).fill("70");

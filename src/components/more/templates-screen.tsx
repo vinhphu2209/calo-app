@@ -4,16 +4,28 @@ import { Trash2 } from "lucide-react";
 import type { ReactElement } from "react";
 
 import { BackHeader } from "@/components/shared/back-header";
+import { showUndo } from "@/components/shared/undo-toast";
 import { Button } from "@/components/ui/button";
 import { useAction } from "@/hooks/use-action";
 import { type Food, formatQuantity, type Template } from "@/lib/domain";
-import { deleteTemplate } from "@/server/actions/day";
+import { deleteTemplate, saveTemplate } from "@/server/actions/day";
 
 export type TemplatesScreenProps = { templates: readonly Template[]; foods: readonly Food[] };
 
 export function TemplatesScreen({ templates, foods }: TemplatesScreenProps): ReactElement {
   const { isPending, run } = useAction();
   const byId = new Map(foods.map((food) => [food.id, food]));
+  function remove({ id, name, items }: Template): void {
+    run(
+      () => deleteTemplate(id),
+      null,
+      () =>
+        showUndo(`Đã xóa mẫu ${name}`, () =>
+          run(() => saveTemplate({ name, items }), "Đã khôi phục"),
+        ),
+    );
+  }
+
   return (
     <div className="flex flex-col gap-4 px-4 py-4">
       <BackHeader title="Mẫu ngày" href="/more" />
@@ -43,7 +55,7 @@ export function TemplatesScreen({ templates, foods }: TemplatesScreenProps): Rea
                 className="size-11 text-muted-foreground"
                 aria-label={`Xóa mẫu ${template.name}`}
                 disabled={isPending}
-                onClick={() => run(() => deleteTemplate(template.id), `Đã xóa ${template.name}`)}
+                onClick={() => remove(template)}
               >
                 <Trash2 aria-hidden className="size-5" />
               </Button>
