@@ -2,7 +2,12 @@
 
 import { z } from "zod";
 
-import { type ActionResult, type FoodFields, FoodFieldsSchema } from "@/lib/domain";
+import {
+  type ActionResult,
+  type FoodFields,
+  FoodFieldsSchema,
+  NutrientsSchema,
+} from "@/lib/domain";
 
 import { fail, toErrorCode, toResult } from "../errors";
 import { toFoodRow } from "../food-row";
@@ -37,6 +42,47 @@ export async function updateFood(input: { id: string; fields: FoodFields }): Pro
       .select("id");
     if (error) return fail(toErrorCode(error));
     return data.length === 0 ? fail("not_found") : { ok: true, data: null };
+  });
+}
+
+const FillNutrientsSchema = z.object({
+  items: z
+    .array(z.object({ id: z.uuid(), nutrients: NutrientsSchema }))
+    .min(1)
+    .max(200),
+});
+
+/** Adds nutrients that the foods lack. A value that is there is never changed. */
+export async function fillNutrients(
+  input: z.input<typeof FillNutrientsSchema>,
+): Promise<ActionResult> {
+  return runAction(FillNutrientsSchema, input, async (supabase, { items }) => {
+    const { data: rows, error } = await supabase
+      .from("foods")
+      .select("id, nutrients, updated_at")
+      .in(
+        "id",
+        items.map(({ id }) => id),
+      );
+    if (error) return fail(toErrorCode(error));
+    const byId = new Map(rows.map((row) => [row.id, row]));
+    const results = await Promise.all(
+      items.map(async ({ id, nutrients }): Promise<ActionResult> => {
+        const row = byId.get(id);
+        if (!row) return fail("not_found");
+        const { data, error } = await supabase
+          .from("foods")
+          .update({ nutrients: { ...nutrients, ...NutrientsSchema.parse(row.nutrients) } })
+          .eq("id", id)
+          // Changed on another device since it was read: that change must stay.
+          .eq("updated_at", row.updated_at)
+          .select("id");
+        if (error) return fail(toErrorCode(error));
+        return data.length === 0 ? fail("unexpected") : { ok: true, data: null };
+      }),
+    );
+    // Those that were saved stay: sending the rest again changes nothing about them.
+    return results.find((result) => !result.ok) ?? { ok: true, data: null };
   });
 }
 
