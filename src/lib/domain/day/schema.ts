@@ -31,6 +31,9 @@ export const SaveTemplateSchema = z.object({
 });
 export type SaveTemplateInput = z.input<typeof SaveTemplateSchema>;
 
+export const UpdateTemplateSchema = SaveTemplateSchema.extend({ id: z.uuid() });
+export type UpdateTemplateInput = z.input<typeof UpdateTemplateSchema>;
+
 export type Template = { id: string; name: string; items: PlannedItem[] };
 
 /** Something to fill in a day from: an earlier day or a template. */
