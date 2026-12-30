@@ -136,7 +136,7 @@ export function WeightScreen({
         </Link>
       )}
 
-      {weights.length > 1 ? <WeightChart weights={weights} /> : null}
+      {weights.length > 1 ? <WeightChart weights={weights} today={today} /> : null}
 
       {weights.length > 0 ? (
         <ul aria-label="Các lần cân" className="divide-y rounded-2xl border bg-card">

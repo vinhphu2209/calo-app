@@ -1,11 +1,15 @@
 import { describe, expect, it } from "vitest";
 
-import type { DayKey, Weight } from "@/lib/domain";
+import type { DayKey, WeightPoint } from "@/lib/domain";
 
 import { chartScale } from "./weight-scale";
 
 const plot = { left: 0, right: 100, top: 0, bottom: 100 };
-const weight = (day: string, kg: number): Weight => ({ day: day as DayKey, kg });
+const weight = (day: string, kg: number, average = kg): WeightPoint => ({
+  day: day as DayKey,
+  kg,
+  average,
+});
 
 describe("chartScale", () => {
   it("places points by date and value", () => {
@@ -16,6 +20,15 @@ describe("chartScale", () => {
     expect(points.map(({ x }) => x)).toEqual([0, 10, 100]);
     expect(points.map(({ y }) => y)).toEqual([100, 0, 50]);
     expect(ticks.map(({ kg }) => kg)).toEqual([70, 70.5, 71]);
+  });
+
+  it("leaves room for an average outside the weights that are shown", () => {
+    const { points } = chartScale(
+      [weight("2026-12-01", 70, 72), weight("2026-12-02", 71, 71.5)],
+      plot,
+    );
+    expect(points.every(({ averageY }) => averageY >= 0 && averageY <= 100)).toBe(true);
+    expect(points[0]?.averageY).toBe(0);
   });
 
   it("copes with equal weights, one weight and none", () => {
